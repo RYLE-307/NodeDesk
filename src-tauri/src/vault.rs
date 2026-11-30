@@ -238,6 +238,27 @@ mod tests {
         assert!(vault.put(&target,Zeroizing::new("x".repeat(LIMIT+1))).is_err());
         assert!(vault.read(&target).unwrap().is_none());
     }
+    #[cfg(target_os="linux")]
+    #[test]
+    #[ignore = "requires tests/vault-fixture.sh private Secret Service"]
+    fn linux_disposable_secret_service_roundtrip() {
+        let isolated=std::env::var("NODEDESK_VAULT_FIXTURE").expect("isolated fixture required");
+        assert_eq!(std::env::var("XDG_DATA_HOME").unwrap(),format!("{isolated}/home/.local/share"));
+        assert!(std::env::var("DBUS_SESSION_BUS_ADDRESS").is_ok());
+        let (_,target)=fixture();
+        let vault=Vault::default();
+        assert!(vault.read(&target).is_err());
+        vault.unlock().unwrap();
+        vault.put(&target,Zeroizing::new("disposable-vault-secret".into())).unwrap();
+        assert_eq!(vault.read(&target).unwrap().unwrap().as_str(),"disposable-vault-secret");
+        vault.lock();
+        assert!(vault.read(&target).is_err());
+        vault.unlock().unwrap();
+        let changed=Target{host:"different.invalid".into(),..target.clone()};
+        assert!(vault.read(&changed).is_err());
+        vault.remove(&target).unwrap();
+        assert!(vault.read(&target).unwrap().is_none());
+    }
     #[cfg(windows)]
     #[test] fn windows_ci_credential_manager_roundtrip_uses_disposable_record() {
         // CI's throwaway Windows user only. Never touch a developer's store.

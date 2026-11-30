@@ -1,5 +1,6 @@
 //! Disposable CLIPRDR roundtrip over a pinned hybrid/CredSSP connection.
 use super::*;
+use std::time::Duration;
 use ironrdp::cliprdr::backend::{ClipboardMessage, CliprdrBackend, CliprdrBackendFactory};
 use ironrdp::cliprdr::pdu::{
     ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,

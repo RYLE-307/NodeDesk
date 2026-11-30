@@ -6,6 +6,28 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-11-30 recovery and security block — NOT READY
+
+- GitHub head at resume: `36da7121203c9ddd4d1550c972d15ecaebc1b2eb`, PR #13 Draft.
+  Run `45886017920`: frontend Windows/Ubuntu and browser PASS; native jobs FAIL
+  because the clipboard fixture lost its explicit Duration import; dependency
+  audit FAIL (cookie, libz-sys, url and rsa). Do not call this head green.
+- Windows `NodeDesk-rc` was clean and fast-forwarded; unrelated modified
+  `NodeDesk` checkout is untouched. Prior Linux scratch environment is unavailable.
+  Its uncommitted security edits were reconstructed, not assumed to be saved.
+- Cargo resolved cookie 0.18.3, libz-sys 1.1.33, url 2.5.9, rsa 0.10.0 and
+  pkcs1 0.8.0. Vendored picky/sspi/winscard change dependency pins only;
+  source provenance is in each NODEDESK-PATCH.md. Audit and native compatibility
+  for this increment must pass CI before this vulnerability is considered closed.
+- Restored isolated Linux Secret Service fixture (private D-Bus, fresh collection)
+  and lock/unlock/read/delete/identity-negative test. This is pending CI, not PASS.
+- Connector credential clones now erase owned secret buffers on Drop; regression
+  test added. OS/WebView/third-party memory erasure is not claimed.
+- Local npm ci failed with EPERM; native compilation still being checked.
+- Next: finish exact-head security CI; fix all regressions; then VPN import
+  autoactivation/rollback and cancellation, protocol teardown, final audit/QA docs
+  and Windows/Arch unsigned artifacts. No release, merge, tags or redesign.
+
 ### 2026-11-26 desktop rendering, pending-start cancellation and dependency repair
 
 - Verified parent `35b10ef9a383358e37e3a846badc61c56333430f`: [CI 45812083613](https://github.com/RYLE-307/NodeDesk/actions/runs/45812083613) passed 6/6.

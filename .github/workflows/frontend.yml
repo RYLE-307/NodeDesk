@@ -142,7 +142,7 @@ jobs:
             fi
           done
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf openssh-server
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf openssh-server dbus-x11 gnome-keyring
       - run: npm ci
       - name: Rust tests (Windows)
         if: runner.os == 'Windows'
@@ -160,6 +160,9 @@ jobs:
       - name: Rust tests and real OpenSSH host-key integration (Linux)
         if: runner.os == 'Linux'
         run: bash tests/ssh-fixture.sh
+      - name: Disposable Linux Secret Service roundtrip
+        if: runner.os == 'Linux'
+        run: bash tests/vault-fixture.sh
       - run: npm run tauri build -- --no-bundle
       - name: Prepare verified NSIS tools
         if: runner.os == 'Windows'

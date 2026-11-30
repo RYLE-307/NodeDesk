@@ -715,6 +715,19 @@ mod tests {
     use super::*;
     use std::time::Duration;
     #[test]
+    fn cloned_connector_credentials_are_independently_erasable_and_redacted() {
+        use ironrdp::connector::Credentials;
+        use zeroize::Zeroize;
+        let mut first=Credentials::UsernamePassword {username:"fixture".into(),password:"disposable-secret".into()};
+        let mut second=first.clone();
+        assert!(!format!("{first:?}").contains("disposable-secret"));
+        first.zeroize();
+        assert!(matches!(&first,Credentials::UsernamePassword{password,..} if password.is_empty()));
+        assert!(matches!(&second,Credentials::UsernamePassword{password,..} if password=="disposable-secret"));
+        second.zeroize();
+        assert!(matches!(&second,Credentials::UsernamePassword{password,..} if password.is_empty()));
+    }
+    #[test]
     fn rdp_pointer_is_bounded_by_session_viewport_and_resize_dimensions() {
         assert!(valid_pointer_for_display(0,0,(800,600)));
         assert!(valid_pointer_for_display(799,599,(800,600)));

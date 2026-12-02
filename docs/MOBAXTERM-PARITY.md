@@ -1,5 +1,15 @@
 # MobaXterm parity / Матрица паритета
 
+## Current interpretation — 2026-12-02
+
+The earlier gateway-only desktop and missing-Vault descriptions are historical.
+Direct IronRDP and X509 VeNCrypt clients, OS Vault, bounded two-hop Files and
+installer previews now exist. Consult [current functional gates](RC-FUNCTIONAL-CHECKPOINT.md)
+and [continuation](DEVELOPMENT-CONTINUATION.md) for tested heads and blockers.
+Automated protocol fixtures do not establish native GUI acceptance or complete
+MobaXterm parity. P1/P2 requirements below remain in scope for later versions.
+
+
 Сверено 2026-11-05 с [официальными возможностями](https://mobaxterm.mobatek.net/features.html)
 и [документацией MobaXterm](https://mobaxterm.mobatek.net/documentation.html).
 Это рабочая матрица требований, не сертификат полного паритета. Перед объявлением

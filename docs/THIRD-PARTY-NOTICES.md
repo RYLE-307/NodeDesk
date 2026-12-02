@@ -1,49 +1,40 @@
-# NodeDesk third-party software notices (v0.7 release candidate)
+# Third-party dependency notices for unsigned QA builds
 
-NodeDesk's own code is MIT-licensed; see [LICENSE](../LICENSE). A distribution
-that bundles dependencies must retain their applicable copyright/license
-notices. These direct runtime dependencies and their license identifiers are
-recorded in the committed npm lockfile. Versions are **the locked versions**,
-not an assertion about transitive packages.
+NodeDesk's own code is MIT-licensed; see [LICENSE](../LICENSE).
 
-| Package | Locked version | License |
-| --- | --- | --- |
-| `@novnc/novnc` | 1.7.0 | MPL-2.0 |
-| `@pelotech/guacamole-common-js` | 1.6.0 | Apache-2.0 |
-| `@tauri-apps/api` | 2.12.4 | Apache-2.0 OR MIT |
-| `@xterm/addon-fit` | 0.10.0 | MIT |
-| `@xterm/addon-search` | 0.15.0 | MIT |
-| `@xterm/xterm` | 5.5.0 | MIT |
-| `react` | 19.3.1 | MIT |
-| `react-dom` | 19.3.1 | MIT |
+Each CI installer/portable artifact includes `nodedesk-dependency-notices.zip`
+and `SHA256SUMS-notices.txt`. The archive contains:
 
-For a packaged binary, also review full transitive npm and Cargo dependency
-licenses and any bundled native libraries; this table alone is **not a complete
-binary SBOM**. Redistributors must satisfy the MPL-2.0 source and notice
-obligations for noVNC-covered files; the presence of an MPL dependency does
-not relicense NodeDesk's own MIT sources.
+- `dependency-inventory.json`: locked versions, declared licenses, source
+  repositories and Cargo features for the build platform, plus build provenance.
+- Collected upstream LICENSE/COPYING/COPYRIGHT/NOTICE files for installed Cargo
+  and npm packages, including the locally patched dependencies.
+- The exact npm/Cargo lockfiles.
+- `covered-sources.zip`: modified vendored source and the shipped noVNC package.
+- `advisory-api-references.json`: source references for review of RustSec
+  warnings; matches alone are not proof that an API is reachable or safe.
 
-This development branch also directly uses `sysinfo` 0.39.6 for local metrics
-(MIT license). Its transitive licenses still require a release audit.
-The OS credential vault directly uses `keyring` 3.6.3 (MIT OR Apache-2.0),
-with Windows Credential Manager and Linux Secret Service backends. Its
-transitive and native DBus dependencies require the same release audit.
-The direct RDP implementation uses IronRDP at pinned source revision
-`b553ed4315655d9003e37d7bcae13a029405b845` (MIT OR Apache-2.0),
-plus its transitive protocol, TLS and cryptography crates. Audit their locked
-licenses and build requirements before redistribution. The local
-`src-tauri/vendor/ironrdp-tls` copy of that revision retains both license
-texts and changes the rustls certificate callback to run for CA-valid as
-well as invalid certificates, allowing a configured pin to reject either.
+The inventory is a conservative resolved set including build/test dependencies,
+not a claim that every entry is linked into the executable. Optional npm
+packages absent on that platform are marked uninstalled. Declared licenses
+and collected files must be reviewed together; a missing license file is not
+permission to omit the dependency's obligations.
 
-Upstream resources:
-- [noVNC license / source](https://github.com/novnc/noVNC)
-- [Apache Guacamole client code](https://github.com/apache/guacamole-client)
-- [Tauri](https://github.com/tauri-apps/tauri)
-- [xterm.js](https://github.com/xtermjs/xterm.js)
-- [React](https://github.com/facebook/react)
-- [keyring-rs](https://github.com/open-source-cooperative/keyring-rs)
-- [IronRDP](https://github.com/Devolutions/IronRDP)
+noVNC remains MPL-2.0. Its source is distributed in the companion archive;
+NodeDesk does not relicense noVNC. React and xterm.js are MIT; Apache Guacamole
+client code is Apache-2.0; Tauri, keyring, IronRDP and the pinned DeskVNC core
+retain their upstream license terms.
 
-The built executable has not yet been manually accepted on native Windows
-and Arch. No release archives or third-party binaries are claimed here.
+The local picky, sspi, winscard, IronRDP and DeskVNC patches retain provenance
+notes and upstream license texts. They address crypto API compatibility,
+certificate policy and controlled credential lifetimes. See each
+`src-tauri/vendor/*/NODEDESK-PATCH.md` where present and the protocol docs.
+process-wrap 10.0.1 is Apache-2.0 OR MIT; default tracing is disabled.
+
+Linux system dependencies (GTK/WebKit, Secret Service, NetworkManager/libnm,
+Python/PyGObject and optional VPN plugins) are installed by the OS package
+manager rather than copied into these application archives. Their distribution
+notices remain supplied by their respective packages.
+
+These are unsigned development artifacts. Native Windows/Arch GUI acceptance,
+release signing and final redistribution review are separate gates.

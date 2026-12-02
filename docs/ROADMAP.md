@@ -1,5 +1,41 @@
 # План разработки
 
+## Current gate matrix — 2026-12-02
+
+Status: **NOT READY**. READY FOR MANUAL QA means implementation and automated
+gates are complete; it does not mean native GUI acceptance or production release.
+The dated notes below are historical and must not override this matrix.
+Latest exact heads/runs are recorded in [DEVELOPMENT-CONTINUATION.md](DEVELOPMENT-CONTINUATION.md).
+
+| Module | Implemented evidence | Remaining mandatory gate |
+| --- | --- | --- |
+| SSH/SFTP | Console password/PAM/key/agent; graphical Files; file operations/queues/resume; strict host trust; bounded two-hop gateway fixtures; PTY teardown regression tests. | Finish combined source audit and final-head regression; native Windows/Arch GUI checklist remains NOT TESTED. |
+| Direct RDP | IronRDP TLS/SPKI, NLA, input/frames/resize/clipboard, reconnect, cancelled saved-start and credential holder cleanup. | Final credential/session review and exact-head fixtures; native GUI NOT TESTED. |
+| Direct VNC | X509 VeNCrypt/SPKI, frame/input/resize/clipboard/reconnect fixtures; ordered decoding; owned credential clone cleanup added. | New local remote-core patch CI and final lifetime review; native GUI NOT TESTED. |
+| Vault | Windows Credential Manager fixture; private D-Bus/Secret Service integration; binding, lock/unlock/delete and cancelled starts. | Final-head regression and controlled-storage review; desktop keyring prompts/restart acceptance NOT TESTED. |
+| VPN | Supported Windows system and Linux NM profiles; stale-state guards; bounded process groups/jobs; atomic import restrictions added. | Finish real NM import/rollback fixture; disposable traffic/DNS test; failure/cancellation/ownership review. Route/DNS presence is not traffic proof. |
+| Dependencies | Stable RSA/Picky compatibility; cookie/libz-sys/url/Curve25519 patched; blocking RustSec/npm audits passed on 9e5e96a. | Review unsound/unmaintained warnings with source/feature evidence; repeat audit on final head. No ignores. |
+| Packages | NSIS, Windows portable, DEB, Arch package/portable and SHA manifests; Windows/Arch install smoke. | New DEB smoke and dependency-license/source archive must pass; verify final-head artifacts and checksums. |
+| Workspace/tools | Catalog, groups/favorites, tabs/splits, import/export, terminal controls and bounded diagnostics have existing unit/browser coverage. | Consolidated regression/source audit, then native manual checklist. |
+
+Work order: repair new CI failures; finish VPN integration and traffic/DNS;
+complete security/session audit; validate packages/notices; reconcile documentation;
+then hand off one green candidate. Do not start redesign or release work.
+
+## First QA candidate scope versus later releases
+
+Required now: supported SSH/SFTP, direct RDP/VNC, OS Vault, supported system VPN
+lifecycle/import, workspace/catalog/tools, safe cancellation and the five package
+formats. Supported protocol/platform limits must be explicit, not disguised as PASS.
+
+Existing optional features remain available and must not regress. Full SCP,
+rsync, FTP/FTPS, Telnet, Serial, Mosh, X11/XDMCP, infrastructure integrations,
+persistent unattended transfer scheduling and complete MobaXterm format parity
+remain P1/P2 unless a later explicit requirement promotes them. Their roadmap
+entries are retained. Rlogin/Rsh still require a security/product decision.
+Signing, updater rollout, design and release are subsequent agreed stages.
+
+
 > Current cross-version P0/P1 assessment: [FUNCTIONAL-GAP-AUDIT.md](FUNCTIONAL-GAP-AUDIT.md).
 > v0.9 is an integrated QA candidate, not completion of the full parity scope.
 

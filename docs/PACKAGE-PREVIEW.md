@@ -12,7 +12,7 @@ execution or install/uninstall behavior.
 
 The Windows installer may require the OS WebView2 runtime and relies on
 separately installed OpenSSH, RDP and VNC clients for the corresponding external
-features. The DEB declares `openssh-client` because SSH and SFTP need it.
+features. The DEB declares `openssh-client` for SSH/SFTP and Python 3, PyGObject and libnm introspection for the embedded Linux VPN importer. Arch declares corresponding Python-GObject/libnm dependencies; NetworkManager VPN plugins remain optional system packages.
 CI obtains the pinned Tauri NSIS tool archive and plugin through the GitHub
 release asset API and checks their upstream SHA-1 values before bundling. This
 avoids a repeatedly observed 504 from the public release download URL; Tauri
@@ -48,3 +48,20 @@ the shared runner's unauthenticated REST rate limit. Existing pinned SHA-1
 checks are unchanged and still fail closed if downloads differ. The token is
 not embedded in artifacts or used at application runtime. Manual unsigned
 Windows installer QA and signing remain outstanding.
+
+## 2026-12-02 — dependency companion and DEB smoke gate
+
+All five artifact formats now include nodedesk-dependency-notices.zip and its
+SHA256 manifest. The archive retains locked dependency versions, declared
+licenses, collected upstream notice files, modified vendored sources and noVNC
+package sources. It records both the CI checkout and PR head. Review evidence
+is conservative and includes build/test dependencies; it is not a minimal
+linked-binary SBOM. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+The new DEB gate verifies its manifest, installs on the disposable Ubuntu
+worker, checks package files and dynamic-library resolution, removes the
+package and verifies removal of the executable/desktop entry. GUI launch is
+not inferred from these checks. This increment requires its own CI result.
+
+Use [MANUAL-QA.md](MANUAL-QA.md) for the operator installation and protocol pass.
+Unsigned artifacts stay in GitHub Actions; no release or tag is created.

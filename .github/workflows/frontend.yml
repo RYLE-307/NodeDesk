@@ -41,6 +41,8 @@ jobs:
       - run: npm run build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm run tauri build -- --no-bundle
+      - name: Collect dependency notices and source evidence
+        run: python ops/packaging/collect-notices.py
       - name: Pack Arch binary preview
         run: |
           tar -czf nodedesk-arch-portable-preview.tar.gz \
@@ -75,6 +77,8 @@ jobs:
           path: |
             nodedesk-arch-portable-preview.tar.gz
             SHA256SUMS-arch.txt
+            nodedesk-dependency-notices.zip
+            SHA256SUMS-notices.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -82,6 +86,8 @@ jobs:
           path: |
             ops/packaging/arch/*.pkg.tar.zst
             SHA256SUMS-arch-package.txt
+            nodedesk-dependency-notices.zip
+            SHA256SUMS-notices.txt
           if-no-files-found: error
   browser:
     runs-on: ubuntu-latest
@@ -169,6 +175,8 @@ jobs:
         timeout-minutes: 3
         run: bash tests/vpn-nm-fixture.sh
       - run: npm run tauri build -- --no-bundle
+      - name: Collect dependency notices and source evidence
+        run: python ops/packaging/collect-notices.py
       - name: Prepare verified NSIS tools
         if: runner.os == 'Windows'
         shell: pwsh
@@ -198,6 +206,10 @@ jobs:
       - name: Checksum Linux package
         if: runner.os == 'Linux'
         run: cd src-tauri/target/release/bundle/deb && sha256sum ./*.deb > SHA256SUMS.txt
+      - name: Disposable DEB install and uninstall smoke
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: bash ops/packaging/test-deb.sh
       - name: Checksum Windows portable
         if: runner.os == 'Windows'
         shell: pwsh
@@ -213,6 +225,8 @@ jobs:
           path: |
             src-tauri/target/release/nodedesk.exe
             src-tauri/target/release/SHA256SUMS-portable.txt
+            nodedesk-dependency-notices.zip
+            SHA256SUMS-notices.txt
           if-no-files-found: error
       - name: Windows installer preview
         if: runner.os == 'Windows'
@@ -222,6 +236,8 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
+            nodedesk-dependency-notices.zip
+            SHA256SUMS-notices.txt
           if-no-files-found: error
       - name: Linux package preview
         if: runner.os == 'Linux'
@@ -231,4 +247,6 @@ jobs:
           path: |
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/deb/SHA256SUMS.txt
+            nodedesk-dependency-notices.zip
+            SHA256SUMS-notices.txt
           if-no-files-found: error

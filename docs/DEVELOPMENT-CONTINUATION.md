@@ -6,6 +6,15 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-02 — packaging evidence and consolidated QA checklist (NOT READY)
+
+- Verified `9e5e96a5c3d93708e5e489baeaa02362cd82aad7` full run [46828886803](https://github.com/RYLE-307/NodeDesk/actions/runs/46828886803): 7/7 PASS, including Windows NSIS and Arch install/uninstall smoke. This is the last fully green baseline, not the current implementation head.
+- `71dcdd1` run 46833136062: VNC credential changes compile and Rust tests pass Windows/Ubuntu/Arch; audit/frontend/browser passed. Ubuntu failed only in fixture cleanup: temporary NMClient was dropped before deleting its unrelated test profile. Commit `3fffe01e12d16d46e12b62207f8647c3d0f59e02` retains it for deletion. Production rollback already retains its client.
+- Added per-platform dependency/license/source companion archives and SHA256; new DEB install/uninstall/dependency smoke. CI PENDING for these changes. Inventory contains build/test packages conservatively and API-reference evidence for remaining RustSec warning review.
+- Replaced stale readiness headers with a current P0 gate matrix; preserved historical and P1/P2 roadmap content. Expanded MANUAL-QA.md with installation, protocol, lifecycle, security, VPN traffic/DNS and bug-report steps. All native GUI rows remain NOT TESTED.
+- Next: verify current fixture and packages; inspect API-reference evidence for glib/heapless; implement disposable VPN actual traffic/DNS tests; finish comprehensive app audit. Do not stop merely because CI becomes green.
+- Local runtime still unavailable; API branch contains authoritative changes. Local NodeDesk-rc is behind and has an older VPN prototype plus mirrored SSH edits; neighboring NodeDesk checkout is untouched. Reconcile only after preserving and inspecting its diff.
+
 ### 2026-12-02 — isolated import fixture follow-up (NOT READY)
 
 - Includes VNC ownership commit `10ff0933346a71398c89e60df678ad544f6aeb2e`.

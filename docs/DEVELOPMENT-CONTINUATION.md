@@ -1,10 +1,17 @@
 # NodeDesk development continuation
 
-Updated: 2026-11-18. Work only on `feat/post-v0.9-roadmap`; draft PR #13.
+Updated: 2026-12-02. Work only on `feat/post-v0.9-roadmap`; draft PR #13.
 The branch was fetched into the isolated `NodeDesk-rc` worktree because the
 existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
+
+### 2026-12-02 — patched Curve25519 lockfile (NOT READY)
+
+- Parent `6e46623c5879159ec5edf40e52fa3dc907387a4f` contains RSA/Picky API fixes.
+- Resolver run [46827425151](https://github.com/RYLE-307/NodeDesk/actions/runs/46827425151) PASS. Cargo changed only curve25519-dalek 5.0.0 to 5.1.0 and its registry checksum. Candidate lockfile SHA256: `17907b31185ef3106396185cd3676df20873975f35c53188db13153217713c10`.
+- This commit adopts the generated lockfile; full native CI and vulnerability audit remain PENDING. No advisory suppression or TLS weakening.
+- Parent full CI 46827425167 still in progress at checkpoint. Next: inspect native results, fix regressions, execute Secret Service fixture, then SSH/VPN lifecycle and the remaining acceptance gates below.
 
 ### 2026-12-02 — cryptographic API compatibility repair (NOT READY)
 

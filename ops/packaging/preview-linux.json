@@ -1,10 +1,17 @@
 {
   "bundle": {
     "active": true,
-    "targets": ["deb"],
+    "targets": [
+      "deb"
+    ],
     "linux": {
       "deb": {
-        "depends": ["openssh-client"]
+        "depends": [
+          "openssh-client",
+          "python3",
+          "python3-gi",
+          "gir1.2-nm-1.0"
+        ]
       }
     }
   }

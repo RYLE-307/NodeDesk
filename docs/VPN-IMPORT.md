@@ -1,43 +1,42 @@
 # Linux NetworkManager VPN file import
 
-NodeDesk can import an existing WireGuard `.conf` or OpenVPN `.ovpn` file on
-Linux with an explicit user click and confirmation. The user supplies an
-absolute local path. The native backend verifies a regular, non-symlink file
-of 1–262144 bytes with owner-only permissions (mode 0600), checks for a
-same-name profile, and invokes
-`/usr/bin/nmcli connection import --temporary type ... file` with a fixed
-argument list and no shell. It then requires exactly one new, inactive profile
-of the requested kind, disables autoconnect, restricts access to the current
-OS user, and makes the profile persistent. The importer runs under a fixed C
-locale; its returned UUID must match the newly listed profile. Rollback uses
-only that UUID, even if another program creates a profile concurrently. If
-the importer fails or is cancelled before returning a trustworthy UUID,
-NodeDesk cannot safely choose a profile to delete and asks for manual review.
-If NetworkManager becomes unavailable during rollback, a temporary profile
-may remain. The path
-is immediately cleared from
-the WebView input and never saved to the catalog or WebView storage. File
-contents, keys and passwords never enter WebView; NetworkManager owns imported
-profile settings and secrets. NodeDesk does not explicitly connect during
-import. NetworkManager could apply an auto-connect policy in the brief interval
-before the new profile is restricted, so native acceptance must verify this
-on disposable profiles; do not import a production profile before that gate.
+An explicit import uses the embedded native helper with system Python 3,
+PyGObject and libnm. WireGuard .conf and OpenVPN .ovpn files must be absolute,
+regular, non-symlink, current-user-owned, private (0600), and 1–262144 bytes.
+OpenVPN also requires NetworkManager's OpenVPN editor/import plugin.
 
-OpenConnect profiles can be managed after they are configured in
-NetworkManager. Windows built-in IKEv2/L2TP/SSTP profiles likewise remain
-system-owned; this file import command is unavailable there. A profile can
-still require a NetworkManager secret agent or OS authorization at connect.
-The file path, as opposed to its contents, is passed as an OS process argument
-because `nmcli` requires it; use a neutral filename if its name is sensitive.
-NodeDesk parses only the import UUID and discards other `nmcli` stdout and
-stderr from the UI and logs.
+The helper parses the file offline. Before publishing, it sets
+connection.autoconnect=false and permissions to the current OS user obtained
+from the OS account database, not the USER environment variable. It then uses
+one AddConnection2 RPC with TO_DISK | BLOCK_AUTOCONNECT. There is no
+import-then-restrict activation interval and no activation RPC.
 
-Automated tests use only disposable files and a mock executable, never an
-installed VPN profile or production network. The cancellation command kills
-an in-progress importer and retains the process-wide mutation lock until the
-worker exits. Native Arch import, secret-agent
-behavior, actual route/DNS operation and uninstall of imported profiles remain
-**NOT TESTED**. Windows profile creation and OpenConnect import remain open.
+The native worker allocates a fresh UUID before invoking the helper. A UUID
+collision is rejected. Rollback checks the app's import marker and owner
+permissions and deletes the exact inspected DBus object. It never selects
+another application's profile from a before/after list difference.
+Cancellation and timeout terminate the helper's process group. If NetworkManager
+is unavailable, or a publishing RPC has an ambiguous result, an inactive profile
+may remain and the error asks for inspection; automatic rollback is not promised
+after loss of the system service. Import restrictions still prevent automatic
+activation. Existing profiles are not edited.
+
+Paths and UUIDs, not keys/passwords, are process arguments. Profile contents
+stay outside WebView. Helper stdout contains only the UUID; exception details
+and plugin output are never exposed in logs or UI. Imported settings and
+secrets are stored by NetworkManager under its permissions. Python, libnm and
+NetworkManager memory erasure is not claimed.
+
+Windows file import is unavailable; built-in IKEv2/L2TP/SSTP profiles remain
+system-owned. OpenConnect profiles are managed after setup in NetworkManager.
+Import on Linux does not create or activate a Windows profile.
+
+Disposable tests use a private network/mount/PID namespace, private system
+D-Bus and fresh NetworkManager storage. They cover WireGuard/OpenVPN import,
+autoconnect restrictions, malformed/private/symlink files, UUID conflicts,
+ownership checks and rollback. New fixture result remains PENDING until CI
+passes. Native Windows/Arch GUI and actual VPN traffic/DNS routing remain
+NOT TESTED; import tests alone do not prove tunnel connectivity or leak protection.
 
 Connect and disconnect now expose a separate cancel action. Linux `nmcli` and
 Windows `rasdial` are spawned without a shell, with bounded output and a

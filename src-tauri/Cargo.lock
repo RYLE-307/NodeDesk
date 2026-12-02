@@ -3527,6 +3527,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-rustls",
+ "uuid",
  "vnc-core",
  "windows",
  "zeroize",

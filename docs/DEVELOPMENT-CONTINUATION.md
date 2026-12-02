@@ -6,6 +6,15 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-02 — atomic NetworkManager import restrictions (NOT READY)
+
+- Parent `9e5e96a5c3d93708e5e489baeaa02362cd82aad7`; run 46828886803: frontend Windows/Ubuntu, browser, audit and Arch packaging PASS; Windows/Ubuntu desktop packaging still running at checkpoint. Both native Rust steps passed, including VPN inherited-stdout tests.
+- Replaced import-then-restrict with offline libnm parsing and one AddConnection2 RPC carrying autoconnect=false, owner permissions and BLOCK_AUTOCONNECT. UUID allocated before helper launch; rollback checks ownership and deletes the inspected DBus object. No activation call.
+- New dependency: system Python/PyGObject/libnm for Linux import; package requirements updated. Windows remains built-in profile management, not Linux file import.
+- Added real private NetworkManager/DBus namespace fixture covering WireGuard/OpenVPN import, collision, file validation, inactive state and owned rollback. This increment PENDING CI. The fixture never accesses host connections or network namespace.
+- Remaining: fix any fixture/API regressions; real disposable tunnel traffic/DNS tests, RustSec warning reachability, desktop credential audit, DEB smoke/licenses/notices and consolidated readiness documentation. Native GUI NOT TESTED.
+- Local runtime still fails InitializeDefaultDrives; API commits are authoritative. Preserve old local VPN prototype and reconcile only after inspection; do not overwrite this implementation.
+
 ### 2026-12-02 — VPN subprocess lifecycle (NOT READY)
 
 - Parent `ce2d5c9281416022ab5bd0948aaee91aa9971484` contains SSH reaper regression tests; run 46828335785 in progress.

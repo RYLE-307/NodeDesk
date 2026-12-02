@@ -252,25 +252,17 @@ fn import_file(kind:&str,path:&str)->Result<std::path::PathBuf,String> {
 }
 #[cfg(target_os="linux")]
 fn import_with_tool(tool:&std::path::Path,kind:&str,source:&std::path::Path,
-    cancel:Option<&AtomicBool>)->Result<String,String> {
-    let plugin=match kind {"WireGuard"=>"wireguard","OpenVPN"=>"openvpn",
-        _=>return Err("Unsupported VPN import type".into())};
+    id:&str,cancel:Option<&AtomicBool>)->Result<String,String> {
+    if !matches!(kind,"WireGuard"|"OpenVPN") || !uuid_ok(id) {
+        return Err("Invalid VPN import request".into());
+    }
     let mut command=Command::new(tool);
-    command.args(["-w","30","connection","import","--temporary","type",plugin,"file"]);
-    command.arg(source);
+    command.args(["-I","-c",include_str!("vpn_import.py"),"import",kind]);
+    command.arg(source).arg(id);
     command.env("LC_ALL","C");
-    let output=output_with_timeout_and_cancel(&mut command,Duration::from_secs(35),cancel)?;
-    imported_uuid(&output)
-}
-#[cfg(target_os="linux")]
-fn imported_uuid(output:&str)->Result<String,String> {
-    let ids:Vec<_>=output.lines().filter_map(|line|line.trim_end()
-        .strip_suffix(") successfully added.")
-        .and_then(|prefix|prefix.strip_prefix("Connection '"))
-        .and_then(|prefix|prefix.rsplit_once(" (").map(|(_,id)|id))
-        .filter(|id|uuid_ok(id))).collect();
-    if ids.len()!=1 {return Err("VPN import identity unavailable; inspect NetworkManager".into());}
-    Ok(ids[0].to_ascii_lowercase())
+    let output=output_with_timeout_and_cancel(&mut command,Duration::from_secs(30),cancel)?;
+    if output.trim()!=id {return Err("VPN import identity unavailable; inspect NetworkManager".into());}
+    Ok(id.into())
 }
 #[cfg(target_os="linux")]
 fn imported_profile(before:&[VpnProfile],after:&[VpnProfile],kind:&str)
@@ -286,39 +278,20 @@ fn imported_profile(before:&[VpnProfile],after:&[VpnProfile],kind:&str)
     Ok((*profile).clone())
 }
 #[cfg(target_os="linux")]
-fn run_nmcli_tool(tool:&std::path::Path,args:&[&str])->Result<(),String> {
-    let mut command=Command::new(tool);
-    command.args(args);
-    output(command).map(|_|())
-}
-#[cfg(target_os="linux")]
 fn rollback_import_with_tool(tool:&std::path::Path,id:&str)->Result<(),String> {
-    if !uuid_ok(id) {return Err("Temporary VPN profile may remain; inspect NetworkManager".into());}
-    run_nmcli_tool(tool,&["-w","30","connection","delete","uuid",id])
-        .map_err(|_|"Temporary VPN profile may remain; inspect NetworkManager".into())
+    if !uuid_ok(id) {return Err("Imported VPN profile may remain; inspect NetworkManager".into());}
+    let mut command=Command::new(tool);
+    command.args(["-I","-c",include_str!("vpn_import.py"),"rollback",id]);
+    output_with_timeout(&mut command,Duration::from_secs(10)).map(|_|())
+        .map_err(|_|"Imported VPN profile may remain; inspect NetworkManager".into())
 }
 #[cfg(target_os="linux")]
 fn rollback_import(id:&str)->Result<(),String> {
-    rollback_import_with_tool(std::path::Path::new("/usr/bin/nmcli"),id)
-}
-#[cfg(target_os="linux")]
-fn restrict_import_with_tool(tool:&std::path::Path,id:&str,username:&str)->Result<(),String> {
-    if !uuid_ok(id) || username.is_empty() || username.len()>64 || !username.bytes()
-        .all(|b|b.is_ascii_alphanumeric()||b"_.-".contains(&b)) {
-        return Err("Invalid VPN profile restriction".into());
-    }
-    let private=format!("user:{username}:");
-    run_nmcli_tool(tool,&["-w","30","connection","modify","uuid",id,
-        "connection.autoconnect","no","connection.permissions",&private])
+    rollback_import_with_tool(std::path::Path::new("/usr/bin/python3"),id)
 }
 #[cfg(target_os="linux")]
 fn import_impl(kind:&str,path:&str,cancel:&AtomicBool)->Result<Vec<VpnProfile>,String> {
     let source=import_file(kind,path)?;
-    let username=std::env::var("USER").map_err(|_|"Current OS user unavailable")?;
-    if username.is_empty() || username.len()>64 || !username.bytes()
-        .all(|b|b.is_ascii_alphanumeric()||b"_.-".contains(&b)) {
-        return Err("Current OS user cannot be used for a private VPN profile".into());
-    }
     if cancel.load(Ordering::Acquire) {return Err("VPN import cancelled".into());}
     let before=list_impl()?;
     let stem=source.file_stem().and_then(|s|s.to_str()).ok_or("Invalid VPN import file")?;
@@ -326,17 +299,27 @@ fn import_impl(kind:&str,path:&str,cancel:&AtomicBool)->Result<Vec<VpnProfile>,S
         return Err("A VPN profile with this file name already exists".into());
     }
     if cancel.load(Ordering::Acquire) {return Err("VPN import cancelled".into());}
-    // Only the UUID returned by this invocation may be restricted or rolled
-    // back. A concurrent external import can appear in the before/after diff.
-    let imported_id=import_with_tool(std::path::Path::new("/usr/bin/nmcli"),kind,&source,Some(cancel))?;
+    // Allocate our identity before the publishing RPC, so cancellation does not
+    // lose the rollback identity. Concurrent imports never select a delete target.
+    let imported_id=uuid::Uuid::new_v4().to_string();
+    if let Err(error)=import_with_tool(std::path::Path::new("/usr/bin/python3"),
+        kind,&source,&imported_id,Some(cancel)) {
+        // The helper refuses unowned UUIDs and deletes the inspected DBus object.
+        // Even ambiguous RPC failure cannot autoactivate: restrictions were atomic.
+        rollback_import(&imported_id)?;
+        return Err(error);
+    }
     if before.iter().any(|profile|profile.id.eq_ignore_ascii_case(&imported_id)) {
         return Err("VPN import identity conflicts with existing state; inspect NetworkManager".into());
     }
-    // Import is temporary until the new UUID and access restrictions are checked.
-    let after=list_impl().map_err(|_|{
-        let _=rollback_import(&imported_id);
-        "VPN import may have completed; inspect NetworkManager".to_string()
-    })?;
+    // The helper has already published the private, non-autoconnecting profile.
+    let after=match list_impl() {
+        Ok(profiles)=>profiles,
+        Err(_)=>{
+            rollback_import(&imported_id)?;
+            return Err("VPN import rolled back because status cannot be verified".into());
+        }
+    };
     let added:Vec<_>=after.iter().filter(|profile|!before.iter()
         .any(|old|old.id.eq_ignore_ascii_case(&profile.id))).collect();
     if added.len()!=1 || !added[0].id.eq_ignore_ascii_case(&imported_id) {
@@ -348,10 +331,6 @@ fn import_impl(kind:&str,path:&str,cancel:&AtomicBool)->Result<Vec<VpnProfile>,S
     if valid.is_err() || cancel.load(Ordering::Acquire) {
         rollback_import(&imported.id)?;
         return Err(valid.err().unwrap_or_else(||"VPN import cancelled".into()));
-    }
-    if restrict_import_with_tool(std::path::Path::new("/usr/bin/nmcli"),&imported.id,&username).is_err() {
-        rollback_import(&imported.id)?;
-        return Err("Cannot restrict imported VPN profile; inspect NetworkManager".into());
     }
     let final_profiles=match list_impl() {
         Ok(profiles)=>profiles,
@@ -768,7 +747,7 @@ mod tests {
     use super::*;
     #[cfg(target_os="linux")]
     #[test]
-    fn disposable_vpn_import_validates_file_and_invokes_fixed_nmcli_shape() {
+    fn disposable_vpn_import_validates_file_and_invokes_fixed_helper_shape() {
         use std::os::unix::fs::PermissionsExt;
         let dir=tempfile::tempdir().unwrap();
         let wg=dir.path().join("fixture.conf");
@@ -801,26 +780,19 @@ mod tests {
         let args_file=dir.path().join("args");
         let tool=dir.path().join("nmcli-fixture");
         let id="123e4567-e89b-12d3-a456-426614174001";
-        std::fs::write(&tool,format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\nprintf '%s\\n' \"Connection 'fixture' ({id}) successfully added.\"\n",args_file.display())).unwrap();
+        std::fs::write(&tool,format!("#!/bin/sh\nprintf '%s\\0' \"$@\" > '{}'\nprintf '%s\\n' \"{id}\"\n",args_file.display())).unwrap();
         let mut permissions=std::fs::metadata(&tool).unwrap().permissions();
         permissions.set_mode(0o700);
         std::fs::set_permissions(&tool,permissions).unwrap();
-        assert_eq!(import_with_tool(&tool,"WireGuard",&wg,None).unwrap(),id);
+        assert_eq!(import_with_tool(&tool,"WireGuard",&wg,id,None).unwrap(),id);
         let args=std::fs::read_to_string(&args_file).unwrap();
-        assert_eq!(args.lines().collect::<Vec<_>>(),
-            ["-w","30","connection","import","--temporary","type","wireguard","file",wg_path]);
-        assert!(import_with_tool(&tool,"Other VPN",&wg,None).is_err());
-        assert!(import_with_tool(std::path::Path::new("/missing/nmcli"),"WireGuard",&wg,None).is_err());
-        assert!(imported_uuid("Connection 'fixture' (bad) successfully added.").is_err());
-        assert!(imported_uuid("Connection 'fixture' (123e4567-e89b-12d3-a456-426614174001) successfully added.\nConnection 'other' (123e4567-e89b-12d3-a456-426614174002) successfully added.").is_err());
-        restrict_import_with_tool(&tool,id,"fixture").unwrap();
-        let args=std::fs::read_to_string(&args_file).unwrap();
-        assert_eq!(args.lines().collect::<Vec<_>>(),["-w","30","connection","modify","uuid",id,
-            "connection.autoconnect","no","connection.permissions","user:fixture:"]);
-        assert!(restrict_import_with_tool(&tool,id,"other:user").is_err());
+        assert_eq!(args.split_terminator('\0').collect::<Vec<_>>(),
+            ["-I","-c",include_str!("vpn_import.py"),"import","WireGuard",wg_path,id]);
+        assert!(import_with_tool(&tool,"Other VPN",&wg,id,None).is_err());
+        assert!(import_with_tool(std::path::Path::new("/missing/python3"),"WireGuard",&wg,id,None).is_err());
         rollback_import_with_tool(&tool,id).unwrap();
         let args=std::fs::read_to_string(&args_file).unwrap();
-        assert_eq!(args.lines().collect::<Vec<_>>(),["-w","30","connection","delete","uuid",id]);
+        assert_eq!(args.split_terminator('\0').collect::<Vec<_>>(),["-I","-c",include_str!("vpn_import.py"),"rollback",id]);
         assert!(rollback_import_with_tool(&tool,"bad").is_err());
 
         let slow=dir.path().join("slow-nmcli");
@@ -831,7 +803,7 @@ mod tests {
         let cancel=Arc::new(AtomicBool::new(false));
         let signal=Arc::clone(&cancel);
         let file=wg.clone();
-        let worker=std::thread::spawn(move ||import_with_tool(&slow,"WireGuard",&file,Some(&signal)));
+        let worker=std::thread::spawn(move ||import_with_tool(&slow,"WireGuard",&file,id,Some(&signal)));
         std::thread::sleep(Duration::from_millis(100));
         cancel.store(true,Ordering::Release);
         assert!(worker.join().unwrap().unwrap_err().contains("cancelled"));

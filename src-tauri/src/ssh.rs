@@ -11,6 +11,33 @@ struct Session {
 }
 impl Sessions { pub fn shutdown(&self) { if let Ok(mut sessions) = self.0.lock() { sessions.clear(); } } }
 impl Drop for Session { fn drop(&mut self) { if let Ok(mut child) = self.child.lock() { if matches!(child.try_wait(), Ok(None)) { let _ = child.kill(); } } } }
+
+// PTY EOF does not guarantee process exit. Never hold the process mutex while
+// waiting: disconnect must remain able to acquire it and terminate the child.
+fn reap_after_pty_close(
+    child: &Arc<Mutex<Box<dyn Child + Send + Sync>>>,
+    grace: std::time::Duration,
+) -> Result<portable_pty::ExitStatus, String> {
+    let started = std::time::Instant::now();
+    let mut killed_at = None;
+    loop {
+        {
+            let mut process = child.lock().map_err(|_| "SSH process lock failed")?;
+            if let Some(status) = process.try_wait().map_err(|_| "SSH process wait failed")? {
+                return Ok(status);
+            }
+            if killed_at.is_none() && started.elapsed() >= grace {
+                process.kill().map_err(|_| "SSH process termination failed")?;
+                killed_at = Some(std::time::Instant::now());
+            }
+        }
+        if killed_at.is_some_and(|at| at.elapsed() >= std::time::Duration::from_secs(2)) {
+            return Err("SSH process did not terminate after PTY close".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum AuthMode { Auto, Key, Password }
@@ -392,7 +419,7 @@ pub fn ssh_connect(id: String, host: String, port: u16, username: String, auth: 
             Ok(n) => if events.send(Event::Data(bytes[..n].to_vec())).is_err() { if let Ok(mut child) = child.lock() { let _ = child.kill(); } break; },
             Err(_) => break, // Unix PTYs report EIO at normal child exit.
         }}
-        let outcome = child.lock().unwrap().wait();
+        let outcome = reap_after_pty_close(&child, std::time::Duration::from_secs(2));
         crate::session_registry::remove_matching(&app.state::<Sessions>().0, &id,
             |current| Arc::ptr_eq(&current.child, &child));
         match outcome { Ok(status) => { let _ = events.send(Event::Exit(status.exit_code())); }, Err(_) => { let _ = events.send(Event::Error("SSH process wait failed".into())); } };
@@ -425,6 +452,48 @@ pub fn ssh_disconnect(id: String, state: State<'_, Sessions>, app: tauri::AppHan
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    fn disposable_pty_child(script: &str) -> (Box<dyn MasterPty + Send>, Arc<Mutex<Box<dyn Child + Send + Sync>>>) {
+        let pair = native_pty_system().openpty(size(80, 24).unwrap()).unwrap();
+        let mut command = CommandBuilder::new("/bin/sh");
+        command.args(["-c", script]);
+        let child = pair.slave.spawn_command(command).unwrap();
+        drop(pair.slave);
+        (pair.master, Arc::new(Mutex::new(child)))
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pty_reaper_preserves_exit_status() {
+        let (_master, child) = disposable_pty_child("exit 7");
+        assert_eq!(reap_after_pty_close(&child, std::time::Duration::from_secs(2)).unwrap().exit_code(), 7);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pty_eof_with_live_child_has_bounded_cleanup() {
+        let (_master, child) = disposable_pty_child("exec 0<&- 1>&- 2>&-; exec sleep 30");
+        let started = std::time::Instant::now();
+        reap_after_pty_close(&child, std::time::Duration::from_millis(100)).unwrap();
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+        assert!(child.lock().unwrap().try_wait().unwrap().is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pty_reaper_releases_process_lock_for_disconnect() {
+        let (_master, child) = disposable_pty_child("exec sleep 30");
+        let waiting = child.clone();
+        let reaper = std::thread::spawn(move ||
+            reap_after_pty_close(&waiting, std::time::Duration::from_secs(5)));
+        let started = std::time::Instant::now();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        child.lock().unwrap().kill().unwrap();
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert!(reaper.join().unwrap().is_ok());
+    }
+
     #[test]
     fn identity_file_is_explicit_regular_file_and_never_changes_trust_policy() {
         let path = std::env::temp_dir().join(format!("nodedesk-identity-test-{}", std::process::id()));

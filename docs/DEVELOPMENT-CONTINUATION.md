@@ -6,6 +6,15 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-02 — SSH PTY teardown (NOT READY)
+
+- Parent `7f7f0c8590bb2e7ebaa7fae0141bc610fcda85dc` adopts the patched Curve25519 lockfile; its full CI [46827940354](https://github.com/RYLE-307/NodeDesk/actions/runs/46827940354) is in progress.
+- Ubuntu Rust/real SSH fixture and isolated Secret Service steps passed on `6e46623` in run 46827425167. That run's audit correctly rejected its old Curve25519 lock. These passes do not establish final-head readiness.
+- SSH reader no longer calls blocking wait while holding the process mutex after PTY EOF. Polling releases the mutex; after a two-second grace it kills the child and bounds reaping to another two seconds. Tests cover exit status, EOF with a live process, and concurrent disconnect; new tests PENDING CI.
+- Local runtime still hangs. Local NodeDesk-rc has pending VPN changes and mirrored SSH changes; remote branch is ahead of local git HEAD. Reconcile carefully; never reset away those edits. Unrelated NodeDesk checkout remains untouched.
+- Temporary lock resolver removed after its output was reviewed and committed.
+- Next: verify current native CI, then finish VPN process-tree cancellation/import safety, dependency warning reachability, packaging and final application audit. Native Windows/Arch GUI remains NOT TESTED.
+
 ### 2026-12-02 — patched Curve25519 lockfile (NOT READY)
 
 - Parent `6e46623c5879159ec5edf40e52fa3dc907387a4f` contains RSA/Picky API fixes.

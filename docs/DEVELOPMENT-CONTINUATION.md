@@ -6,6 +6,23 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-02 — cryptographic API compatibility repair (NOT READY)
+
+- Resume head: `9a54d4704ff0ed09a534b308cbf443a667ed5bc2`; CI `46394709507` 3/7 PASS, 4 FAIL.
+- Picky requires RSA's explicit `pkcs1v15` feature and conversion of stable RSA's
+  `Odd<BoxedUint>` primes. Conversion uses a zeroizing temporary vector.
+- New RustSec RUSTSEC-2026-0620 affects curve25519-dalek 5.0.0; a read-only
+  Actions helper resolves 5.1.0 and exports the candidate lockfile. Its output
+  must be committed and full exact-head CI rerun; helper success is not readiness.
+- Windows exec calls currently hang; Node REPL reports unusable CODEX_CLI_PATH.
+  Local NodeDesk-rc contains uncommitted command-group VPN timeout/rollback
+  changes from November 30. Preserve them; they are not yet tested or pushed.
+- Secret Service fixture has not executed because compilation fails first.
+- Next: commit resolved lockfile, repair any remaining RSA API incompatibility,
+  verify Secret Service and all native jobs, then finish VPN/SSH process lifecycle,
+  profile import autoactivation protection, final audit and manual-QA artifacts.
+
+
 ### 2026-11-30 recovery and security block — NOT READY
 
 - GitHub head at resume: `36da7121203c9ddd4d1550c972d15ecaebc1b2eb`, PR #13 Draft.

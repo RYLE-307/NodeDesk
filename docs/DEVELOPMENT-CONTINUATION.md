@@ -6,6 +6,13 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-02 — isolated import fixture follow-up (NOT READY)
+
+- Includes VNC ownership commit `10ff0933346a71398c89e60df678ad544f6aeb2e`.
+- Private NetworkManager fixture already verified first WireGuard publication, inactive state, file rejections and duplicate UUID rejection. It failed when constructing its second same-name/same-interface profile. The unrelated-profile fixture now has a distinct interface/name; helper also rejects pre-existing names before publication. Fixture preserves sanitized daemon diagnostics on failure and stops NetworkManager before its private D-Bus.
+- Full CI for this combined increment PENDING; do not mark VPN import PASS yet. Previous head 9e5e96a run 46828886803 has 6/7 PASS with Windows installer still running at last observation.
+- Next: inspect NetworkManager/credential compile results, fix regressions, then real isolated traffic/DNS, dependency warning reachability and packages/notices/manual-QA matrix. Local checkout remains behind with preserved older changes.
+
 ### 2026-12-02 — VNC credential ownership (NOT READY)
 
 - Parent `d823ada6ae5f62522cbb904b2d7a8048f4232359` adds atomic VPN imports. Run 46832225082: Rust/SSH and Secret Service passed on Ubuntu, but the NetworkManager fixture failed while creating a second same-name test profile; investigate/fix before accepting this block.

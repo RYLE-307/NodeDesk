@@ -57,7 +57,10 @@ bad.chmod(0o600)
 rejected(lambda: helper.prepare("WireGuard", str(bad), str(uuid.uuid4())))
 # Rollback must not delete an unrelated NetworkManager profile.
 other_id = str(uuid.uuid4())
-other = helper.prepare("WireGuard", str(wg), other_id)
+other_file = root / "ndother0.conf"
+other_file.write_text(wg.read_text())
+other_file.chmod(0o600)
+other = helper.prepare("WireGuard", str(other_file), other_id)
 other.get_setting_connection().set_property("stable-id", "external-fixture")
 helper.publish(other)
 rejected(lambda: helper.rollback(other_id))

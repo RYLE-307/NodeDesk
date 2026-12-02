@@ -53,17 +53,19 @@ def prepare(kind, filename, identifier):
 def publish(connection):
     client = NM.Client.new(None)
     identifier = connection.get_uuid()
-    if client.get_connection_by_uuid(identifier) is not None:
-        raise ValueError("Import identity already exists")
+    if any(c.get_uuid() == identifier or c.get_id() == connection.get_id()
+           for c in client.get_connections()):
+        raise ValueError("Import identity or name already exists")
     loop = GLib.MainLoop()
     operation = Gio.Cancellable()
     result = []
+    errors = []
     def completed(source, pending, _):
         try:
             remote, _extra = source.add_connection2_finish(pending)
             result.append(remote)
-        except Exception:
-            pass
+        except Exception as error:
+            errors.append(error)
         loop.quit()
     def expired():
         operation.cancel()
@@ -81,7 +83,7 @@ def publish(connection):
     if not operation.is_cancelled():
         GLib.source_remove(timer)
     if len(result) != 1 or result[0].get_uuid() != identifier:
-        raise RuntimeError("Import failed or timed out")
+        raise RuntimeError("Import failed or timed out") from (errors[0] if errors else None)
     return identifier
 
 

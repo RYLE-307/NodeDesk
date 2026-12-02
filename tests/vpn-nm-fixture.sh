@@ -22,7 +22,10 @@ mkdir -m 700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
 dbus_pid=""
 nm_pid=""
 cleanup() {
-  [[ -z "$nm_pid" ]] || kill "$nm_pid" 2>/dev/null || true
+  if [[ -n "$nm_pid" ]]; then
+    kill "$nm_pid" 2>/dev/null || true
+    wait "$nm_pid" 2>/dev/null || true
+  fi
   [[ -z "$dbus_pid" ]] || kill "$dbus_pid" 2>/dev/null || true
   wait 2>/dev/null || true
   rm -rf -- "$fixture"
@@ -50,4 +53,8 @@ for _ in {1..100}; do
   sleep .1
 done
 "$ready"
-timeout 90s /usr/bin/python3 -I tests/vpn-nm-fixture.py
+if ! timeout 90s /usr/bin/python3 -I tests/vpn-nm-fixture.py; then
+  # Only synthetic fixture daemon diagnostics; never profile settings/keys.
+  grep -Ei 'assertion|critical|error|failed' "$fixture/nm.log" || true
+  exit 1
+fi

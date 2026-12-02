@@ -380,11 +380,11 @@ async fn plain_auth(
     creds: &CredentialSource<'_>,
     method: &str,
 ) -> Result<BoxedStream> {
-    let supplied = creds
+    let mut supplied = creds
         .obtain(method, CredentialKind::UsernameAndPassword, false, opts)
         .await?;
-    let user = supplied.username.unwrap_or_default();
-    let password = zeroize::Zeroizing::new(supplied.password.unwrap_or_default());
+    let user = supplied.username.take().unwrap_or_default();
+    let password = zeroize::Zeroizing::new(supplied.password.take().unwrap_or_default());
     if user.is_empty() {
         return Err(VncError::CredentialsRequired(
             "this server requires a username and password".into(),

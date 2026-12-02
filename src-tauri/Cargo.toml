@@ -58,3 +58,6 @@ rdp-pdu = { git = "https://github.com/psmux/DeskVNC.git", rev = "e80c515d94c5d91
 picky = { path = "vendor/picky" }
 sspi = { path = "vendor/sspi" }
 winscard = { path = "vendor/winscard" }
+
+[patch."https://github.com/psmux/DeskVNC.git"]
+remote-core = { path = "vendor/deskvnc-remote-core" }

@@ -76,11 +76,11 @@ pub(crate) async fn handshake(
     // on having one rather than sending a blank field. `obtain` guarantees a
     // non-empty user name for `UsernameAndPassword` (falling back to the OS
     // account name as the dialog's prefill).
-    let supplied = creds
+    let mut supplied = creds
         .obtain(METHOD, CredentialKind::UsernameAndPassword, false, opts)
         .await?;
-    let username = supplied.username.unwrap_or_default();
-    let password = supplied.password.unwrap_or_default();
+    let username = supplied.username.take().unwrap_or_default();
+    let password = supplied.password.take().unwrap_or_default();
     if username.is_empty() {
         return Err(VncError::CredentialsRequired(
             "macOS Screen Sharing requires the name of a user account on that Mac".into(),

@@ -4755,7 +4755,6 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 [[package]]
 name = "remote-core"
 version = "0.35.3"
-source = "git+https://github.com/psmux/DeskVNC.git?rev=e80c515d94c5d91ec16f3bdb4439ed83c949437f#e80c515d94c5d91ec16f3bdb4439ed83c949437f"
 dependencies = [
  "agent-lease",
  "bytes",
@@ -4766,6 +4765,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "vnc-transport",
+ "zeroize",
 ]
 
 [[package]]

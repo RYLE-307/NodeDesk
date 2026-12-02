@@ -528,11 +528,11 @@ pub(crate) async fn handshake(
     // exactly what the server wants, not before.
     let kind = credential_kind_for_subtype(subtype)
         .ok_or_else(|| VncError::Protocol(format!("unknown RA2 credential subtype {subtype}")))?;
-    let supplied = creds.obtain(METHOD, kind, false, opts).await?;
-    let password = supplied.password.unwrap_or_default();
+    let mut supplied = creds.obtain(METHOD, kind, false, opts).await?;
+    let password = supplied.password.take().unwrap_or_default();
     let username = match kind {
         CredentialKind::UsernameAndPassword => {
-            let u = supplied.username.unwrap_or_default();
+            let u = supplied.username.take().unwrap_or_default();
             if u.is_empty() {
                 return Err(VncError::CredentialsRequired(
                     "this server requires a user name and password".into(),

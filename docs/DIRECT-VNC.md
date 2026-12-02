@@ -115,3 +115,18 @@ out-of-bounds edge, post-resize dimensions and invalid button masks.
 This verifies client-side input bounds; it does not prove the remote OS
 accepted an input event or a requested resize. Native Windows/Arch GUI
 acceptance remains NOT TESTED.
+
+## 2026-12-02 — owned credential copies
+
+The pinned remote-core source is now vendored with Zeroize/ZeroizeOnDrop on
+Credentials. Owned clones in connection options, prompt answers and failed or
+cancelled handshakes wipe username/password/domain buffers when released.
+Password extraction uses take; the supported X509Plain and X509Vnc paths keep
+extracted passwords in Zeroizing guards, including errors before the challenge
+is read. Prompt validation also guards an extracted password on early errors.
+This closes the previously identified ordinary Credentials clone lifetime gap.
+
+Regression tests check independent clones and Debug redaction. Existing
+positive/negative TLS, pin, frame, input and reconnect fixtures must pass on
+the new commit. Dependency code, kernel/TLS copies and WebView memory cannot
+be claimed universally erased; native GUI acceptance remains NOT TESTED.

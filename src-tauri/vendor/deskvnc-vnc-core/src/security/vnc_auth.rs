@@ -98,10 +98,10 @@ pub(crate) async fn handshake_named(
     method: &str,
 ) -> Result<AuthOutcome> {
     // DES truncates to 8 characters, silently, the dialog must say so.
-    let supplied = creds
+    let mut supplied = creds
         .obtain(method, CredentialKind::PasswordOnly, true, opts)
         .await?;
-    let mut password = supplied.password.unwrap_or_default();
+    let mut password = zeroize::Zeroizing::new(supplied.password.take().unwrap_or_default());
     if password.len() > MAX_PASSWORD_BYTES {
         tracing::warn!(
             "server uses legacy VNC authentication, only the first {MAX_PASSWORD_BYTES} \

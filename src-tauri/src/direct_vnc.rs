@@ -481,6 +481,19 @@ pub fn vnc_direct_input(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn credential_clones_wipe_independently_and_redact_debug() {
+        use zeroize::Zeroize;
+        let mut original = vnc_core::types::Credentials::user_pass("fixture", "disposable-secret");
+        let mut cloned = original.clone();
+        assert!(std::mem::needs_drop::<vnc_core::types::Credentials>());
+        assert!(!format!("{cloned:?}").contains("disposable-secret"));
+        original.zeroize();
+        assert!(original.password.as_deref().is_none_or(str::is_empty));
+        assert_eq!(cloned.password.as_deref(), Some("disposable-secret"));
+        cloned.zeroize();
+        assert!(cloned.password.as_deref().is_none_or(str::is_empty));
+    }
     use super::*;
     use vnc_core::security::vencrypt::{select_subtype, VeNCryptSubtype as S};
     fn target() -> Target {

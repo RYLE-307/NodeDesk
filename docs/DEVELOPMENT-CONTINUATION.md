@@ -6,6 +6,13 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-02 — VNC credential ownership (NOT READY)
+
+- Parent `d823ada6ae5f62522cbb904b2d7a8048f4232359` adds atomic VPN imports. Run 46832225082: Rust/SSH and Secret Service passed on Ubuntu, but the NetworkManager fixture failed while creating a second same-name test profile; investigate/fix before accepting this block.
+- Vendored complete remote-core 0.35.3 from the already pinned DeskVNC commit with MIT/Apache licenses. Credentials now derives Zeroize/ZeroizeOnDrop, closing unguarded clone drops. Adapted field extraction; protected VNC challenge early errors and prompt validation password lifetimes. TLS/authentication policy unchanged.
+- New clone/redaction regression plus existing protocol fixtures PENDING exact-head CI. No universal OS/TLS/WebView memory-erasure claim.
+- Next: repair NetworkManager fixture, verify both increments, finish isolated traffic/DNS tests and dependency warnings/packaging/manual-QA gates.
+
 ### 2026-12-02 — atomic NetworkManager import restrictions (NOT READY)
 
 - Parent `9e5e96a5c3d93708e5e489baeaa02362cd82aad7`; run 46828886803: frontend Windows/Ubuntu, browser, audit and Arch packaging PASS; Windows/Ubuntu desktop packaging still running at checkpoint. Both native Rust steps passed, including VPN inherited-stdout tests.

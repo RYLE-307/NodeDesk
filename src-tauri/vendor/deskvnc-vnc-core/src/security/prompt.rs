@@ -241,15 +241,15 @@ impl<'a> CredentialSource<'a> {
 
         // `Err` here means the session dropped the reply channel: it is tearing
         // down (cancelled, disconnected, or the shell went away).
-        let Ok(Some(supplied)) = answer.await else {
+        let Ok(Some(mut supplied)) = answer.await else {
             return Err(VncError::Cancelled);
         };
         self.used.store(true, Ordering::Relaxed);
 
-        let mut username = non_empty(supplied.username).or(stored_user);
-        let password = supplied
-            .password
-            .or_else(|| opts.credentials.password.clone());
+        let mut username = non_empty(supplied.username.take()).or(stored_user);
+        let mut password = zeroize::Zeroizing::new(supplied
+            .password.take()
+            .or_else(|| opts.credentials.password.clone()));
 
         if matches!(kind, CredentialKind::UsernameAndPassword) {
             // Never send an empty user name for a method that needs one: fall
@@ -268,7 +268,7 @@ impl<'a> CredentialSource<'a> {
         *self.last_username.lock().expect("not poisoned") = username.clone();
         let answer = Credentials {
             username,
-            password,
+            password: std::mem::take(&mut *password),
             domain: None,
         };
         *self.supplied.lock().expect("not poisoned") = Some(answer.clone());

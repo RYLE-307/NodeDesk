@@ -49,11 +49,11 @@ pub(crate) async fn handshake(
 ) -> Result<AuthOutcome> {
     // MS-Logon authenticates a Windows account, and DES truncates the password
     // to 8 characters just as classic VNC auth does.
-    let supplied = creds
+    let mut supplied = creds
         .obtain(METHOD, CredentialKind::UsernameAndPassword, true, opts)
         .await?;
-    let username = supplied.username.unwrap_or_default();
-    let password = supplied.password.unwrap_or_default();
+    let username = supplied.username.take().unwrap_or_default();
+    let password = supplied.password.take().unwrap_or_default();
 
     let generator = read_bytes(&mut stream, DH_BYTES, "MSLogon generator").await?;
     let modulus = read_bytes(&mut stream, DH_BYTES, "MSLogon modulus").await?;

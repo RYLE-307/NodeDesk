@@ -17,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 
 portable-pty = "0.9"
+process-wrap = { version = "=10.0.1", default-features = false, features = ["std", "process-group", "job-object", "creation-flags"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ssh2 = { version = "0.9.6", features = ["vendored-openssl", "openssl-on-win32"] }
@@ -39,6 +40,7 @@ ironrdp-tls = { path = "vendor/ironrdp-tls" }
 ironrdp-connector = { path = "vendor/ironrdp-connector" }
 
 [target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_System_Threading"] }
 ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b553ed4315655d9003e37d7bcae13a029405b845" }
 ironrdp-cliprdr-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b553ed4315655d9003e37d7bcae13a029405b845" }
 

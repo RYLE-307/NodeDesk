@@ -6,6 +6,16 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-02 — VPN subprocess lifecycle (NOT READY)
+
+- Parent `ce2d5c9281416022ab5bd0948aaee91aa9971484` contains SSH reaper regression tests; run 46828335785 in progress.
+- Security-lock head `7f7f0c8`: dependency-audit PASS in run 46827940354 (npm and RustSec). RustSec unsound/unmaintained warnings still need reachability review; a passing audit is not a complete security clearance.
+- VPN subprocess commands now run in a POSIX group / Windows Job Object. Both leader completion and pipe EOF share the same deadline. Cancellation never joins a reader still waiting for inherited stdout. Cleanup signals the full group and uses bounded polling, never blocking wait.
+- Uses maintained process-wrap 10.0.1 (Apache-2.0 OR MIT), default tracing disabled; all transitive package versions already existed in the lockfile. Registry checksum verified against crates.io index. Cargo --locked and cross-platform fixture tests must validate this increment.
+- Added disposable test-binary parent/grandchild fixtures for inherited stdout timeout and cancellation on Windows/Linux. Imported-profile final status failure now rolls back the owned profile.
+- This implementation supersedes the older uncommitted local command-group prototype. Do not blindly commit the local Cargo.lock/vpn.rs over this remote change; preserve then compare when local execution recovers.
+- Remaining confirmed VPN blocker: import must set autoconnect=false and permissions before publishing to NetworkManager; the current import-then-restrict sequence still has an activation window. Real disposable route/DNS tests and packaging/manual checklist are still required.
+
 ### 2026-12-02 — SSH PTY teardown (NOT READY)
 
 - Parent `7f7f0c8590bb2e7ebaa7fae0141bc610fcda85dc` adopts the patched Curve25519 lockfile; its full CI [46827940354](https://github.com/RYLE-307/NodeDesk/actions/runs/46827940354) is in progress.

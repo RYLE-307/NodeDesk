@@ -142,13 +142,38 @@ fn output_with_timeout(command:&mut Command,timeout:Duration)->Result<String,Str
 }
 fn output_with_timeout_and_cancel(command:&mut Command,timeout:Duration,
     cancel:Option<&AtomicBool>)->Result<String,String> {
+    use process_wrap::std::{ChildWrapper, CommandWrap};
     const MAX_OUTPUT:u64=256*1024;
+    struct OwnedGroup(Box<dyn ChildWrapper>);
+    impl Drop for OwnedGroup {
+        fn drop(&mut self) {
+            // Kill descendants even if the group leader has already exited.
+            // Never use blocking wait here: cleanup must not defeat cancellation.
+            let _ = self.0.start_kill();
+            let deadline = Instant::now()+Duration::from_secs(1);
+            while Instant::now()<deadline {
+                match self.0.try_wait() {
+                    Ok(Some(_)) | Err(_) => break,
+                    Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+                }
+            }
+        }
+    }
     if cancel.is_some_and(|flag|flag.load(Ordering::Acquire)) {
         return Err("VPN action cancelled; refresh system profiles because the OS state may have changed".into());
     }
-    let mut child=command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
-        .spawn().map_err(|_|"System VPN manager not installed or unavailable".to_string())?;
-    let mut stdout=child.stdout.take().ok_or("System VPN manager output unavailable")?;
+    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut wrapped=CommandWrap::from(std::mem::replace(command,Command::new("")));
+    #[cfg(unix)] wrapped.wrap(process_wrap::std::ProcessGroup::leader());
+    #[cfg(windows)] {
+        wrapped.wrap(process_wrap::std::CreationFlags(
+            windows::Win32::System::Threading::CREATE_NO_WINDOW));
+        wrapped.wrap(process_wrap::std::JobObject);
+    }
+    let spawned=wrapped.spawn();
+    *command=wrapped.into_command();
+    let mut child=OwnedGroup(spawned.map_err(|_|"System VPN manager not installed or unavailable".to_string())?);
+    let stdout=child.0.stdout().take().ok_or("System VPN manager output unavailable")?;
     let (tx,rx)=std::sync::mpsc::channel();
     let reader=std::thread::spawn(move || {
         let mut bytes=Vec::new();
@@ -157,45 +182,35 @@ fn output_with_timeout_and_cancel(command:&mut Command,timeout:Duration,
     });
     let deadline=Instant::now()+timeout;
     let mut captured=None;
-    let status=loop {
+    let mut status=None;
+    loop {
         if cancel.is_some_and(|flag|flag.load(Ordering::Acquire)) {
-            let _=child.kill(); let _=child.wait(); let _=reader.join();
             return Err("VPN action cancelled; refresh system profiles because the OS state may have changed".into());
         }
         if captured.is_none() {
-            if let Ok(result)=rx.try_recv() {
-                match result {
-                    Ok(bytes) if bytes.len() as u64>MAX_OUTPUT => {
-                        let _=child.kill(); let _=child.wait(); let _=reader.join();
-                        return Err("System VPN manager output exceeded the safe limit".into());
-                    }
-                    Ok(bytes)=>captured=Some(bytes),
-                    Err(_)=>{
-                        let _=child.kill(); let _=child.wait(); let _=reader.join();
-                        return Err("Cannot read system VPN manager output".into());
-                    }
-                }
+            match rx.try_recv() {
+                Ok(Ok(bytes)) if bytes.len() as u64>MAX_OUTPUT =>
+                    return Err("System VPN manager output exceeded the safe limit".into()),
+                Ok(Ok(bytes)) => captured=Some(bytes),
+                Ok(Err(_)) | Err(std::sync::mpsc::TryRecvError::Disconnected) =>
+                    return Err("Cannot read system VPN manager output".into()),
+                Err(std::sync::mpsc::TryRecvError::Empty) => {},
             }
         }
-        match child.try_wait() {
-            Ok(Some(status))=>break status,
-            Ok(None) if Instant::now()<deadline=>std::thread::sleep(Duration::from_millis(20)),
-            Ok(None)=>{
-                let _=child.kill(); let _=child.wait(); let _=reader.join();
-                return Err("System VPN manager timed out".into());
-            }
-            Err(_)=>{
-                let _=child.kill(); let _=child.wait(); let _=reader.join();
-                return Err("Cannot check system VPN manager status".into());
-            }
+        if status.is_none() {
+            status=child.0.try_wait().map_err(|_|"Cannot check system VPN manager status")?;
         }
-    };
-    let _=reader.join();
-    let bytes=match captured {Some(bytes)=>bytes,None=>rx.recv().map_err(|_|"Cannot read system VPN manager output".to_string())?
-        .map_err(|_|"Cannot read system VPN manager output".to_string())?};
-    if bytes.len() as u64>MAX_OUTPUT {return Err("System VPN manager output exceeded the safe limit".into());}
-    if !status.success() { return Err("System VPN manager rejected the request".into()); }
-    String::from_utf8(bytes).map_err(|_|"System VPN manager returned invalid UTF-8".into())
+        if let (Some(exit),Some(bytes))=(status,captured.as_ref()) {
+            // The channel reports completed reading: joining can no longer wait
+            // for EOF on a descriptor inherited by an unexited descendant.
+            let _=reader.join();
+            if !exit.success() {return Err("System VPN manager rejected the request".into());}
+            return String::from_utf8(bytes.clone()).map_err(|_|"System VPN manager returned invalid UTF-8".into());
+        }
+        // Deadline covers both process completion and pipe EOF.
+        if Instant::now()>=deadline {return Err("System VPN manager timed out".into());}
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[cfg(target_os="linux")]
@@ -338,7 +353,13 @@ fn import_impl(kind:&str,path:&str,cancel:&AtomicBool)->Result<Vec<VpnProfile>,S
         rollback_import(&imported.id)?;
         return Err("Cannot restrict imported VPN profile; inspect NetworkManager".into());
     }
-    let final_profiles=list_impl().map_err(|_|"VPN profile imported but status cannot be verified".to_string())?;
+    let final_profiles=match list_impl() {
+        Ok(profiles)=>profiles,
+        Err(_)=>{
+            rollback_import(&imported.id)?;
+            return Err("VPN import rolled back because status cannot be verified".into());
+        }
+    };
     let final_profile=final_profiles.iter().find(|profile|profile.id.eq_ignore_ascii_case(&imported.id))
         .ok_or("Imported VPN profile disappeared")?;
     if final_profile.active || final_profile.kind!=kind || cancel.load(Ordering::Acquire) {
@@ -694,6 +715,56 @@ pub async fn vpn_set(actions:tauri::State<'_,VpnActions>,profile_id:String,expec
 
 #[cfg(test)]
 mod tests {
+
+    // Invoked only by the two disposable subprocess tests below. No VPN manager,
+    // host network settings, user credentials or external endpoint is involved.
+    #[test]
+    #[ignore]
+    fn vpn_manager_descendant_fixture() {
+        match std::env::var("NODEDESK_PROCESS_FIXTURE").as_deref() {
+            Ok("parent") => {
+                let child=std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(["--ignored","--exact","vpn::tests::vpn_manager_descendant_fixture","--nocapture"])
+                    .env("NODEDESK_PROCESS_FIXTURE","descendant").spawn().unwrap();
+                // Deliberately leave stdout inherited and exit the parent first.
+                drop(child);
+            }
+            Ok("descendant") => std::thread::sleep(Duration::from_secs(30)),
+            _ => panic!("This test requires an isolated process fixture"),
+        }
+    }
+
+    fn descendant_fixture_command()->Command {
+        let mut cmd=Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--ignored","--exact","vpn::tests::vpn_manager_descendant_fixture","--nocapture"])
+            .env("NODEDESK_PROCESS_FIXTURE","parent");
+        cmd
+    }
+
+    #[test]
+    fn vpn_timeout_includes_stdout_inherited_after_parent_exit() {
+        let mut command=descendant_fixture_command();
+        let started=Instant::now();
+        let error=output_with_timeout(&mut command,Duration::from_millis(500)).unwrap_err();
+        assert!(error.contains("timed out"));
+        assert!(started.elapsed()<Duration::from_secs(3));
+    }
+
+    #[test]
+    fn vpn_cancel_does_not_join_reader_waiting_on_descendant() {
+        let cancel=Arc::new(AtomicBool::new(false));
+        let signal=cancel.clone();
+        let setter=std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            signal.store(true,Ordering::Release);
+        });
+        let mut command=descendant_fixture_command();
+        let started=Instant::now();
+        let error=output_with_timeout_and_cancel(&mut command,Duration::from_secs(10),Some(&cancel)).unwrap_err();
+        setter.join().unwrap();
+        assert!(error.contains("cancelled"));
+        assert!(started.elapsed()<Duration::from_secs(3));
+    }
     use super::*;
     #[cfg(target_os="linux")]
     #[test]

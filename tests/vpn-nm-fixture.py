@@ -68,7 +68,8 @@ helper.rollback(identifier)
 assert lookup(identifier) is None
 assert lookup(other_id) is not None
 # The fixture owns the entire isolated daemon; remove its unrelated test object.
-lookup(other_id).delete(None)
+cleanup_client = helper.NM.Client.new(None)
+cleanup_client.get_connection_by_uuid(other_id).delete(None)
 # Positive OpenVPN import with a disposable CA; no tunnel activation.
 ca = root / "ca.pem"
 subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",

@@ -6,6 +6,13 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-04 — isolated WireGuard traffic gate (NOT READY)
+
+The packaging checkpoint is `0a8b723` ([CI 47402860445](https://github.com/RYLE-307/NodeDesk/actions/runs/47402860445)).
+Local frontend tests passed 87/87 and the production build passed. Added a private peer, system resolver,
+IPv4/IPv6 packet checks, peer-side DNS observations and broken-route/DNS controls to the Ubuntu NM job.
+Run evidence for this increment is pending. Continue the warning and cross-module audit and verify all five artifacts.
+
 ### 2026-12-04 — packaging repair (NOT READY)
 
 - Starting head `fb52198`, [CI 46834340305](https://github.com/RYLE-307/NodeDesk/actions/runs/46834340305) 2/7. Browser and dependency audit passed. The disposable NM import/rollback passed on Ubuntu.

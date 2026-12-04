@@ -676,20 +676,25 @@ pub async fn vpn_set(actions:tauri::State<'_,VpnActions>,profile_id:String,expec
     guard.setting.store(true,Ordering::Release);
     tauri::async_runtime::spawn_blocking(move || {
         let _guard=guard;
-        // Recheck the exact profile, its current kind and active state at the
-        // time of the user-approved action. WebView cannot choose arbitrary
-        // system connection names or execute shell/PowerShell text.
-        let before=list_impl()?;
-        let selected=before.iter().find(|p|p.id.eq_ignore_ascii_case(&profile_id))
-            .ok_or("System VPN profile is missing or unsupported")?;
-        verify_request_snapshot(selected,&expected_name,&expected_kind,expected_active)?;
-        require_control_allowed(selected)?;
-        if selected.active!=connect {execute_impl(selected,connect,&_guard.cancel_set)?;}
-        // A successful OS command is not proof of a connected/disconnected
-        // profile. Poll the OS for a bounded time and reject stale identity.
-        // This still does not prove route, DNS or traffic correctness.
-        wait_for_state(selected,connect,&_guard.cancel_set)
+        set_profile(&profile_id, &expected_name, &expected_kind, expected_active, connect, &_guard.cancel_set)
     }).await.map_err(|_|"VPN action worker failed".to_string())?
+}
+
+fn set_profile(profile_id: &str, expected_name: &str, expected_kind: &str,
+               expected_active: bool, connect: bool, cancel: &AtomicBool) -> Result<Vec<VpnProfile>, String> {
+    // Recheck the exact profile, its current kind and active state at the
+    // time of the user-approved action. WebView cannot choose arbitrary
+    // system connection names or execute shell/PowerShell text.
+    let before=list_impl()?;
+    let selected=before.iter().find(|p|p.id.eq_ignore_ascii_case(profile_id))
+        .ok_or("System VPN profile is missing or unsupported")?;
+    verify_request_snapshot(selected,expected_name,expected_kind,expected_active)?;
+    require_control_allowed(selected)?;
+    if selected.active!=connect {execute_impl(selected,connect,cancel)?;}
+    // A successful OS command is not proof of a connected/disconnected
+    // profile. Poll the OS for a bounded time and reject stale identity.
+    // This still does not prove route, DNS or traffic correctness.
+    wait_for_state(selected,connect,cancel)
 }
 
 #[cfg(test)]
@@ -745,6 +750,42 @@ mod tests {
         assert!(started.elapsed()<Duration::from_secs(3));
     }
     use super::*;
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires tests/vpn-nm-fixture.sh and its private NetworkManager"]
+    fn private_wireguard_action() {
+        let var = |name| std::env::var(name).unwrap();
+        assert_eq!(var("GITHUB_ACTIONS"), "true");
+        assert_ne!(std::fs::read_link("/proc/self/ns/net").unwrap(),
+                   std::path::PathBuf::from(var("NODEDESK_PARENT_NETNS")));
+        assert_eq!(var("DBUS_SYSTEM_BUS_ADDRESS"), "unix:path=/run/dbus/system_bus_socket");
+        let cancel = AtomicBool::new(false);
+        let name = "ndqa0";
+        if var("NODEDESK_FIXTURE_ACTION") == "import" {
+            let path = std::path::Path::new(&var("NODEDESK_NM_FIXTURE")).join("ndqa0.conf");
+            let profiles = import_impl("WireGuard", path.to_str().unwrap(), &cancel).unwrap();
+            assert!(profiles.iter().any(|p| p.name == name && !p.active && p.control_allowed));
+            return;
+        }
+        let id = var("NODEDESK_FIXTURE_UUID");
+        assert!(uuid_ok(&id));
+        match var("NODEDESK_FIXTURE_ACTION").as_str() {
+            "up" | "down" => {
+                let connect = var("NODEDESK_FIXTURE_ACTION") == "up";
+                let profiles = set_profile(&id, name, "WireGuard", !connect, connect, &cancel).unwrap();
+                assert!(profiles.iter().any(|p| p.id == id && p.active == connect));
+            }
+            action @ ("healthy" | "wrong-dns") => {
+                let health = tauri::async_runtime::block_on(vpn_health(id)).unwrap();
+                assert!(health.active);
+                assert_eq!(health.route_configured, Some(true));
+                assert_eq!(health.dns_configured, Some(action == "healthy"));
+            }
+            "rollback" => rollback_import(&id).unwrap(),
+            _ => panic!("unknown fixture action"),
+        }
+    }
+
     #[cfg(target_os="linux")]
     #[test]
     fn disposable_vpn_import_validates_file_and_invokes_fixed_helper_shape() {

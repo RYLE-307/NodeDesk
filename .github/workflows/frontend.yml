@@ -151,7 +151,7 @@ jobs:
           done
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
           sudo systemctl mask NetworkManager.service NetworkManager-dispatcher.service
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf openssh-server dbus-x11 gnome-keyring python3-gi gir1.2-nm-1.0 network-manager network-manager-openvpn network-manager-openvpn-gnome iproute2
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf openssh-server dbus-x11 gnome-keyring python3-gi gir1.2-nm-1.0 network-manager network-manager-openvpn network-manager-openvpn-gnome iproute2 wireguard-tools dnsmasq-base systemd-resolved iputils-ping desktop-file-utils
       - run: npm ci
       - name: Rust tests (Windows)
         if: runner.os == 'Windows'
@@ -172,9 +172,9 @@ jobs:
       - name: Disposable Linux Secret Service roundtrip
         if: runner.os == 'Linux'
         run: bash tests/vault-fixture.sh
-      - name: Disposable NetworkManager import and rollback
+      - name: Disposable NetworkManager import, rollback and tunnel traffic
         if: runner.os == 'Linux'
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: bash tests/vpn-nm-fixture.sh
       - run: npm run tauri build -- --no-bundle
       - name: Test and collect dependency notices

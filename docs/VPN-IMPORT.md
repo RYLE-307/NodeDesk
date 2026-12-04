@@ -99,3 +99,19 @@ This is family-level agreement, not a check of exact route CIDR,
 default-route selection, effective traffic forwarding, kill-switch
 status or leak protection. Disposable mock ip tools and Rust tests
 cover mismatched families; no real VPN profile was accessed.
+
+## Disposable WireGuard traffic gate
+
+On Ubuntu, the fixture runs the native import and profile mutation workers against
+private NetworkManager and D-Bus services. The peer has a second network namespace.
+IPv4 and IPv6 echo replies exercise both inner routes. An uncached systemd-resolved
+lookup must return the fixture address and appear in the peer's DNS query log
+with the client's inner address. The gate repeats after deliberately breaking
+and restoring the route and DNS configuration, then verifies disconnect and rollback.
+The UI health indicators continue to report OS configuration only.
+
+This gate targets Linux WireGuard with systemd-resolved. OpenVPN import, other
+NetworkManager plugins and Windows system-owned IKEv2/L2TP/SSTP profiles have
+different coverage. Windows routing and DNS traffic require a disposable Windows
+peer and native acceptance. The fixture does not establish full-tunnel leak
+protection or test Windows profile import.

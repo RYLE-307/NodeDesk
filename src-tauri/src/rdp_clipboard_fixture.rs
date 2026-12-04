@@ -61,9 +61,7 @@ impl Sender {
     fn send(&self, message: ClipboardMessage) {
         match self {
             Self::Client(sender) => {
-                sender
-                    .send_clipboard(message)
-                    .expect("fixture client clipboard closed");
+                assert!(queue_clipboard(sender, RdpInputEvent::Clipboard(message)));
             }
             Self::Server(sender) => {
                 sender
@@ -373,4 +371,14 @@ fn disposable_hybrid_reconnects_after_transport_loss() {
         second.abort();
         assert!(reconnect, "reconnect occurred without a reconnecting phase");
     }));
+}
+
+#[test]
+fn clipboard_callback_observes_bounded_input_capacity() {
+    let (sender, mut receiver) = RdpInputSender::channel(1);
+    let event = || RdpInputEvent::Clipboard(ClipboardMessage::SendInitiateCopy(Vec::new()));
+    assert!(queue_clipboard(&sender, event()));
+    assert!(!queue_clipboard(&sender, event()));
+    assert!(matches!(receiver.try_recv(), Ok(RdpInputEvent::Clipboard(_))));
+    assert!(receiver.try_recv().is_err());
 }

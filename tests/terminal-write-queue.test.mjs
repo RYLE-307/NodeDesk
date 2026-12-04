@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {queueTerminalWrite} from "../src/terminalWriteQueue.ts";
+import {queueTerminalWrite, TerminalWriteQueue} from "../src/terminalWriteQueue.ts";
 
 function deferred() {
   let resolve,reject;
@@ -44,4 +44,20 @@ test("failed previous input cannot poison a subsequent valid write",async()=>{
   await queueTerminalWrite(failed,"s2","next",()=>active,
     async(id,data)=>{calls.push({id,data});});
   assert.deepEqual(calls,[{id:"s2",data:"next"}]);
+});
+
+test("terminal queue bounds active and waiting chunks by count and UTF-8 bytes", async () => {
+  const gate = deferred();
+  const queue = new TerminalWriteQueue(2, 6);
+  const active = () => "fixture";
+  const write = () => gate.promise;
+  const first = queue.enqueue("fixture", "😀", active, write);
+  assert.ok(first);
+  assert.equal(queue.enqueue("fixture", "€", active, write), null);
+  const second = queue.enqueue("fixture", "ok", active, write);
+  assert.ok(second);
+  assert.equal(queue.enqueue("fixture", "", active, write), null);
+  gate.resolve();
+  await Promise.all([first, second]);
+  assert.ok(await queue.enqueue("fixture", "again", active, async () => {}) === undefined);
 });

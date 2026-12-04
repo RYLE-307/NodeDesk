@@ -10,7 +10,7 @@ import { TunnelWorkspace } from "./TunnelWorkspace";
 import { decideTerminalPaste } from "./terminalPaste";
 import {prepareTerminalSnippet} from "./terminalSnippet";
 import {collectTerminalScrollback} from "./terminalLog";
-import {queueTerminalWrite} from "./terminalWriteQueue";
+import {TerminalWriteQueue} from "./terminalWriteQueue";
 
 type AuthMode = "auto" | "key" | "password";
 export type TerminalKind = "ssh" | "sftp" | "filesauth" | "local" | "localcmd";
@@ -23,7 +23,7 @@ export function SshTerminal({ connection: c, language, kind = "ssh", passwordOnl
   const searchAddon = useRef<SearchAddon | null>(null);
   const currentLanguage=useRef(language); currentLanguage.current=language;
   const session = useRef<string | null>(null);
-  const pending = useRef<Promise<unknown>>(Promise.resolve());
+  const [pending] = useState(() => new TerminalWriteQueue());
   const [status, setStatus] = useState(""), [busy, setBusy] = useState(false);
   const [auth, setAuth] = useState<AuthMode>(passwordOnly ? "password" : "auto");
   // Opt-in for this tab only. Never saved in catalog/recovery preferences.
@@ -43,6 +43,16 @@ export function SshTerminal({ connection: c, language, kind = "ssh", passwordOnl
   const [sessionLaunched,setSessionLaunched]=useState(false);
   const [snippetSending,setSnippetSending]=useState(false);
   const ru = language === "ru";
+  function sendInput(id: string, data: string) {
+    const task = pending.enqueue(id, data, () => session.current,
+      (writeId, value) => invoke("ssh_write", { id: writeId, data: value }));
+    if (!task && session.current === id) {
+      void stop();
+      setStatus(currentLanguage.current === "ru" ? "Очередь ввода заполнена. Сессия закрыта." :
+        "Input queue full. Session closed.");
+    }
+    return task;
+  }
   useEffect(() => {
     const term = new Terminal({ cursorBlink: true, scrollback: 2000, fontSize: 13, theme: { background: "#11151b", foreground: "#e2e8f0" } });
     const fit = new FitAddon(); term.loadAddon(fit);
@@ -53,10 +63,7 @@ export function SshTerminal({ connection: c, language, kind = "ssh", passwordOnl
       if (!id)return;
       // The ID is checked when the queued write actually starts, not just
       // when xterm produces its input; Stop/reconnect invalidates old chunks.
-      pending.current=queueTerminalWrite(pending.current,id,data,
-        ()=>session.current,
-        (writeId,value)=>invoke("ssh_write",{id:writeId,data:value}))
-        .catch(()=>{if(session.current===id)setStatus(currentLanguage.current==="ru"?
+      sendInput(id,data)?.catch(()=>{if(session.current===id)setStatus(currentLanguage.current==="ru"?
           "Ошибка ввода терминала":"Terminal input failed");});
     });
     const observer = new ResizeObserver(() => {
@@ -114,9 +121,19 @@ export function SshTerminal({ connection: c, language, kind = "ssh", passwordOnl
       ? {host:jumpHost,username:jumpUser,port:Number(jumpPort),
           ...(secondHop?{next:{host:secondHost,username:secondUser,port:Number(secondPort)}}:{})} : null;
     const events = new Channel<Event>();
+    let outstandingOutput = 0;
     events.onmessage = event => {
       if (session.current !== id) return;
-      if (event.kind === "data") term.write(new Uint8Array(event.value));
+      if (event.kind === "data") {
+        const size = event.value.length;
+        if (outstandingOutput + size > 4 * 1024 * 1024) {
+          void stop();
+          setStatus(ru ? "Очередь вывода заполнена. Сессия закрыта." : "Output queue full. Session closed.");
+          return;
+        }
+        outstandingOutput += size;
+        term.write(new Uint8Array(event.value), () => { outstandingOutput -= size; });
+      }
       else {
         session.current = null; sessionCallback.current?.(null); setBusy(false); setSessionLaunched(false);
         setStatus(event.kind === "exit" ? `${ru ? "Сессия завершена, код" : "Session exited, code"} ${event.value}` : event.value);
@@ -145,11 +162,8 @@ export function SshTerminal({ connection: c, language, kind = "ssh", passwordOnl
       : "Insert text WITHOUT Enter? Check that this is a shell prompt, not a password prompt.")) return;
     if (session.current !== id) return;
     setSnippetSending(true);
-    const task = pending.current.then(async () => {
-      if (session.current !== id) throw new Error("session changed");
-      await invoke("ssh_write", { id, data: value });
-    });
-    pending.current = task.catch(() => {});
+    const task = sendInput(id, value);
+    if (!task) { setSnippetSending(false); return; }
     try {
       await task;
       if (session.current === id) {

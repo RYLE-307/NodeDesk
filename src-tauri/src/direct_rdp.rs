@@ -29,8 +29,21 @@ struct TextClipboardProxy(RdpInputSender);
 #[cfg(windows)]
 impl ironrdp_cliprdr::backend::ClipboardMessageProxy for TextClipboardProxy {
     fn send_clipboard_message(&self, message: ironrdp_cliprdr::backend::ClipboardMessage) {
-        // The clipboard channel can outlive the RDP input queue during shutdown.
-        let _ = self.0.send_clipboard(message);
+        queue_clipboard(&self.0, RdpInputEvent::Clipboard(message));
+    }
+}
+
+// The regular IronRDP input receiver also processes CLIPRDR events. Keep the
+// native callback nonblocking and terminate a session that loses protocol order.
+#[cfg(any(windows, test))]
+fn queue_clipboard(sender: &RdpInputSender, event: RdpInputEvent) -> bool {
+    match sender.try_send(event) {
+        Ok(()) => true,
+        Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
+            sender.request_close();
+            false
+        }
+        Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => false,
     }
 }
 

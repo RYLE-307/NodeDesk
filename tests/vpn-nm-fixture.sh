@@ -13,6 +13,7 @@ if [[ "${1:-}" != --inside ]]; then
 fi
 [[ "$(readlink /proc/self/ns/net)" != "$NODEDESK_PARENT_NETNS" ]]
 mount --make-rprivate /
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
 mount -t tmpfs -o mode=755 tmpfs /run
 mkdir -p /run/dbus /run/NetworkManager /etc/NetworkManager/system-connections /var/lib/NetworkManager
 mount -t tmpfs -o mode=700 tmpfs /etc/NetworkManager/system-connections
@@ -21,7 +22,7 @@ export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
 fixture=$(mktemp -d)
 export NODEDESK_NM_FIXTURE="$fixture"
 export HOME="$fixture/home" XDG_CONFIG_HOME="$fixture/config" XDG_DATA_HOME="$fixture/data"
-mkdir -m 700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+mkdir -m 700 "$fixture/conf.d" "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
 dbus_pid=""
 nm_pid=""
 resolved_pid=""
@@ -58,6 +59,7 @@ for _ in {1..50}; do
 done
 resolvectl status >/dev/null
 /usr/sbin/NetworkManager --no-daemon --config="$fixture/NetworkManager.conf" \
+  --config-dir="$fixture/conf.d" --system-config-dir="$fixture/conf.d" \
   --pid-file="$fixture/nm.pid" --state-file="$fixture/nm.state" > "$fixture/nm.log" 2>&1 &
 nm_pid=$!
 ready=false
@@ -71,4 +73,10 @@ if ! timeout 90s /usr/bin/python3 -I tests/vpn-nm-fixture.py; then
   grep -Ei 'assertion|critical|error|failed' "$fixture/nm.log" || true
   exit 1
 fi
-timeout 90s bash tests/vpn-traffic-fixture.sh
+if ! timeout 90s bash tests/vpn-traffic-fixture.sh; then
+  nmcli -t -f DEVICE,TYPE,STATE device status || true
+  # The private daemon contains only synthetic profiles. Print activation state
+  # and audit reasons without dumping profile settings, keys or packet contents.
+  grep -Ei 'audit:|state change:|activation:|unmanaged|failed|error' "$fixture/nm.log" | tail -60 || true
+  exit 1
+fi

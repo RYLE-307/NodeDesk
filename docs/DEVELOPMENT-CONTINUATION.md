@@ -6,6 +6,10 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-04 — resume after 5/7 on fbd74fd
+
+[Run 47403554161](https://github.com/RYLE-307/NodeDesk/actions/runs/47403554161) passed Windows packaging, both frontend builds, browser tests and the dependency audit. Arch lacked Git during notice generation. The private NM job passed import/rollback and then failed activating the WireGuard profile. Install Git before Arch checkout, mount sysfs for the private network namespace and isolate NM configuration. Check the new activation diagnostics before claiming any traffic result. Recovered the three pending source files for SSH tunnel ownership, failed SFTP login cleanup and Vault locking. New native regressions require CI.
+
 ### 2026-12-04 — isolated WireGuard traffic gate (NOT READY)
 
 The packaging checkpoint is `0a8b723` ([CI 47402860445](https://github.com/RYLE-307/NodeDesk/actions/runs/47402860445)).

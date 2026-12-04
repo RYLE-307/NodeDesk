@@ -1,4 +1,5 @@
 {
+  "productName": "nodedesk",
   "bundle": {
     "active": true,
     "targets": [
@@ -11,7 +12,8 @@
           "python3",
           "python3-gi",
           "gir1.2-nm-1.0"
-        ]
+        ],
+        "desktopTemplate": "../ops/packaging/arch/nodedesk.desktop"
       }
     }
   }

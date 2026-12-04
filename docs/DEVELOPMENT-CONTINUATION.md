@@ -1,10 +1,17 @@
 # NodeDesk development continuation
 
-Updated: 2026-12-02. Work only on `feat/post-v0.9-roadmap`; draft PR #13.
+Updated: 2026-12-04. Work only on `feat/post-v0.9-roadmap`; draft PR #13.
 The branch was fetched into the isolated `NodeDesk-rc` worktree because the
 existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
+
+### 2026-12-04 — packaging repair (NOT READY)
+
+- Starting head `fb52198`, [CI 46834340305](https://github.com/RYLE-307/NodeDesk/actions/runs/46834340305) 2/7. Browser and dependency audit passed. The disposable NM import/rollback passed on Ubuntu.
+- Restored the locked direct npm notices and binary SBOM scope, made Cargo and source evidence decoding strict UTF-8, and added a miniature Cargo project regression on the packaging workers.
+- Inspected the checksum-verified DEB from run 46828886803. It contained one package named `node-desk`, executable `/usr/bin/nodedesk`, and desktop entry `NodeDesk.desktop`. The old smoke required `nodedesk`. The Linux bundle now uses that package name and the existing preview desktop entry. The expanded smoke prints and verifies control fields, files, libraries and uninstall.
+- Gate pending on the new commit. Next verify CI and artifacts, actual tunnel and DNS traffic, remaining advisory call paths and session lifecycle. Native Windows/Arch manual acceptance pending.
 
 ### 2026-12-02 — packaging evidence and consolidated QA checklist (NOT READY)
 

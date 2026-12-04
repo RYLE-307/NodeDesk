@@ -14,11 +14,22 @@ and `SHA256SUMS-notices.txt`. The archive contains:
 - `advisory-api-references.json`: source references for review of RustSec
   warnings; matches alone are not proof that an API is reachable or safe.
 
-The inventory is a conservative resolved set including build/test dependencies,
-not a claim that every entry is linked into the executable. Optional npm
-packages absent on that platform are marked uninstalled. Declared licenses
-and collected files must be reviewed together; a missing license file is not
-permission to omit the dependency's obligations.
+The inventory includes build and test dependencies. It is not a complete
+binary SBOM. Optional npm packages absent on the build platform are marked
+uninstalled. Review the declared licenses and the collected files together.
+
+### Direct runtime npm dependencies
+
+| Package | Locked version | License |
+| --- | --- | --- |
+| `@novnc/novnc` | 1.7.0 | MPL-2.0 |
+| `@pelotech/guacamole-common-js` | 1.6.0 | Apache-2.0 |
+| `@tauri-apps/api` | 2.12.4 | Apache-2.0 OR MIT |
+| `@xterm/addon-fit` | 0.10.0 | MIT |
+| `@xterm/addon-search` | 0.15.0 | MIT |
+| `@xterm/xterm` | 5.5.0 | MIT |
+| `react` | 19.3.1 | MIT |
+| `react-dom` | 19.3.1 | MIT |
 
 noVNC remains MPL-2.0. Its source is distributed in the companion archive;
 NodeDesk does not relicense noVNC. React and xterm.js are MIT; Apache Guacamole

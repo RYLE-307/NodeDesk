@@ -41,8 +41,10 @@ jobs:
       - run: npm run build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm run tauri build -- --no-bundle
-      - name: Collect dependency notices and source evidence
-        run: python ops/packaging/collect-notices.py
+      - name: Test and collect dependency notices
+        run: |
+          python tests/packaging-notices.py
+          python ops/packaging/collect-notices.py
       - name: Pack Arch binary preview
         run: |
           tar -czf nodedesk-arch-portable-preview.tar.gz \
@@ -175,8 +177,10 @@ jobs:
         timeout-minutes: 3
         run: bash tests/vpn-nm-fixture.sh
       - run: npm run tauri build -- --no-bundle
-      - name: Collect dependency notices and source evidence
-        run: python ops/packaging/collect-notices.py
+      - name: Test and collect dependency notices
+        run: |
+          python tests/packaging-notices.py
+          python ops/packaging/collect-notices.py
       - name: Prepare verified NSIS tools
         if: runner.os == 'Windows'
         shell: pwsh

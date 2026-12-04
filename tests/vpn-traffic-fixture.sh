@@ -64,8 +64,13 @@ export NODEDESK_FIXTURE_UUID
 [[ "$(nmcli -g connection.autoconnect connection show uuid "$NODEDESK_FIXTURE_UUID")" == no ]]
 if ip link show "$dev" 2>/dev/null; then exit 1; fi
 action up
-action healthy
+# Record only the synthetic test interface and its configured DNS and routes.
+ip -j -4 route show dev "$dev" table all
+ip -j -6 route show dev "$dev" table all
+nmcli --escape no -g IP4.DNS,IP6.DNS connection show --active uuid "$NODEDESK_FIXTURE_UUID"
+resolvectl dns "$dev"
 traffic
+action healthy
 query first | grep -F '10.203.77.2'
 grep -F 'query[A] first.qa.test from 10.203.77.1' dns.log
 # More-specific routes blackhole only the inner peer, leaving the tunnel up.

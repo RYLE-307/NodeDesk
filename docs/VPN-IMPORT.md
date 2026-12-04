@@ -49,7 +49,8 @@ behavior still require acceptance.
 
 On Linux, an active profile's route indicator now requires both a route
 reported by NetworkManager for its exact UUID and an installed unicast route
-on NetworkManager's exact device in the OS routing table. The device name is
+on NetworkManager's exact device in the OS routing table. The kernel query filters by device. iproute2 can omit the device from each
+filtered JSON row. An explicitly conflicting device is rejected. The device name is
 validated before passing it as an argument to `ip`; no shell or address data
 reaches WebView. Missing `iproute2`, ambiguous devices, malformed output or a
 timeout yield an unknown result. DNS now requires an active NetworkManager

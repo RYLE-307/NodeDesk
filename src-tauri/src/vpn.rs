@@ -431,7 +431,7 @@ fn health_impl(profile:&VpnProfile)->VpnHealth {
                 !v4.trim().is_empty(),!v6.trim().is_empty(),deadline),
         _=>None,
     };
-    let nm_dns=nmcli_until(&["-g","IP4.DNS,IP6.DNS", "connection",
+    let nm_dns=nmcli_until(&["--escape","no","-g","IP4.DNS,IP6.DNS", "connection",
         "show","--active","uuid",&profile.id],deadline).ok();
     // NetworkManager alone does not prove the system resolver has this
     // profile's DNS. Confirm a matching systemd-resolved link when available.
@@ -465,7 +465,9 @@ fn route_on_device_with_tool(
         let routes:Vec<serde_json::Value>=serde_json::from_str(&raw).ok()?;
         if routes.len()>4096 {return None;}
         observed |= routes.iter().any(|route| {
-            route.get("dev").and_then(|v|v.as_str())==Some(device)
+            // iproute2 omits RTA_OIF from JSON when "show dev DEVICE"
+            // already filtered the kernel dump. Reject conflicting explicit fields.
+            (route.get("dev").is_none() || route["dev"].as_str()==Some(device))
                 && route.get("type").and_then(|v|v.as_str()).is_none_or(|kind|kind=="unicast")
                 && route.get("dst").and_then(|v|v.as_str()).is_some_and(|dst|!dst.trim().is_empty())
         });
@@ -906,7 +908,8 @@ mod tests {
         let dir=tempfile::tempdir().unwrap();
         let tool=dir.path().join("ip-route-fixture");
         let script=r#"#!/bin/sh
-if [ "$1" != "-j" ] || [ "$3" != "route" ] || [ "$4" != "show" ] || [ "$5" != "dev" ]; then exit 11; fi
+if [ "$1" != "-j" ] || [ "$3" != "route" ] || [ "$4" != "show" ] || [ "$5" != "dev" ] || [ "$7" != "table" ] || [ "$8" != "all" ]; then exit 11; fi
+if [ "$6" = "real-wg" ]; then printf '%s' '[{"dst":"2001:db8::/64","protocol":"kernel"}]'; exit 0; fi
 case "$2" in
  -4) printf '%s' '[]';;
  -6) printf '%s' '[{"dst":"2001:db8::/64","dev":"wg-test","type":"unicast"}]';;
@@ -921,6 +924,7 @@ esac
         assert_eq!(route_on_device_with_tool(&tool,"wg-test",false,true,deadline()),Some(true));
         assert_eq!(route_on_device_with_tool(&tool,"wg-test",true,true,deadline()),Some(true));
         assert_eq!(route_on_device_with_tool(&tool,"other",false,true,deadline()),Some(false));
+        assert_eq!(route_on_device_with_tool(&tool,"real-wg",false,true,deadline()),Some(true));
     }
     #[cfg(target_os="linux")]
     #[test]

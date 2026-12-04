@@ -34,9 +34,7 @@ Import on Linux does not create or activate a Windows profile.
 Disposable tests use a private network/mount/PID namespace, private system
 D-Bus and fresh NetworkManager storage. They cover WireGuard/OpenVPN import,
 autoconnect restrictions, malformed/private/symlink files, UUID conflicts,
-ownership checks and rollback. New fixture result remains PENDING until CI
-passes. Native Windows/Arch GUI and actual VPN traffic/DNS routing remain
-NOT TESTED; import tests alone do not prove tunnel connectivity or leak protection.
+ownership checks and rollback. The private import/rollback and subsequent WireGuard traffic gates passed on the Ubuntu worker at commit `643b1c9`. Native Windows/Arch GUI checks remain pending. The Ubuntu traffic scope is described below.
 
 Connect and disconnect now expose a separate cancel action. Linux `nmcli` and
 Windows `rasdial` are spawned without a shell, with bounded output and a

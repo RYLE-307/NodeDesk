@@ -9,8 +9,9 @@ and `SHA256SUMS-notices.txt`. The archive contains:
   repositories and Cargo features for the build platform, plus build provenance.
 - Collected upstream LICENSE/COPYING/COPYRIGHT/NOTICE files for installed Cargo
   and npm packages, including the locally patched dependencies.
-- The exact npm/Cargo lockfiles.
-- `covered-sources.zip`: modified vendored source and the shipped noVNC package.
+- The exact npm/Cargo lockfiles and the production target dependency tree with activated features.
+- `covered-sources.zip`: modified vendored source, the shipped noVNC package and resolved MPL-2.0 Cargo source packages.
+- The candidate-specific manual checklist and Linux GLib linkage evidence.
 - `advisory-api-references.json`: source references for review of RustSec
   warnings; matches alone are not proof that an API is reachable or safe.
 

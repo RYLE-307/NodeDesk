@@ -6,6 +6,12 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-04 — session and dependency review
+
+[CI 47439737024](https://github.com/RYLE-307/NodeDesk/actions/runs/47439737024) confirmed the recovered SSH/SFTP/Vault regressions on Windows and Ubuntu and native WireGuard activation. Its health fixture exposed iproute2's omission of the explicitly filtered device. The Arch notice collector exposed a worktree ownership mismatch. The branch now uses the command's kernel filter and fixes directory ownership only inside the disposable Arch job. [CI for 643b1c9](https://github.com/RYLE-307/NodeDesk/actions/runs/47440706740) follows the route fix and bounded terminal and clipboard queues.
+
+See [P0 security review](P0-SECURITY-REVIEW.md) for target-specific warnings, the glib link check, the heapless APDU call path and the session/storage review. The companion now includes the release feature tree, resolved MPL sources, Git workspace notices and the manual checklist with its candidate identifiers. The private dual-stack traffic, peer-observed DNS, broken route/DNS, disconnect and rollback step passed at 643b1c9. Local frontend tests passed 88/88, production build and the expanded offline Cargo packaging test passed. Verify CI, peer-observed traffic/DNS, DEB and all five archives on the candidate commit before handoff.
+
 ### 2026-12-04 — resume after 5/7 on fbd74fd
 
 [Run 47403554161](https://github.com/RYLE-307/NodeDesk/actions/runs/47403554161) passed Windows packaging, both frontend builds, browser tests and the dependency audit. Arch lacked Git during notice generation. The private NM job passed import/rollback and then failed activating the WireGuard profile. Install Git before Arch checkout, mount sysfs for the private network namespace and isolate NM configuration. Check the new activation diagnostics before claiming any traffic result. Recovered the three pending source files for SSH tunnel ownership, failed SFTP login cleanup and Vault locking. New native regressions require CI.

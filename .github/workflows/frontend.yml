@@ -35,6 +35,8 @@ jobs:
             webkit2gtk-4.1 appmenu-gtk-module libappindicator-gtk3 librsvg xdotool \
             openssh hicolor-icon-theme desktop-file-utils python-gobject libnm
           rustup default stable
+      - name: Assign the disposable container checkout to the build user
+        run: chown "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v4
       - run: npm ci
       - run: npm test

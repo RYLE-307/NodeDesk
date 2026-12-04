@@ -6,7 +6,7 @@ accounts and keys. Do not use home, work, customer or production infrastructure.
 
 ## Record the candidate
 
-Record branch HEAD, CI run URL, artifact names, SHA256, OS/build or Arch package
+Open the copy of this checklist in the companion notices ZIP for its branch HEAD, build checkout and CI run. Record artifact names, SHA256, OS/build or Arch package
 versions, desktop/session (X11/Wayland), keyboard layout, display scale and
 test-server versions. Run the same candidate on both platforms. Record each
 case as PASS / FAIL / NOT TESTED with evidence; a CI pass is separate evidence.
@@ -52,9 +52,12 @@ Arch:
    entry removal; user catalog/vault records must not be silently erased.
 
 Ubuntu/Debian supplementary smoke: verify DEB checksum, install with
-`sudo apt install ./NodeDesk*.deb` (use actual filename), launch as normal user,
-then remove the package by its dpkg package name. CI install/uninstall is
+`sudo apt install ./nodedesk_*.deb` (use actual filename), launch as normal user,
+then run `sudo apt remove nodedesk`. CI install/uninstall is
 automated evidence; desktop launch remains manual.
+
+The DEB control field must be `Package: nodedesk`. Verify the installed files
+`/usr/bin/nodedesk` and `/usr/share/applications/nodedesk.desktop`.
 
 ## Workspace and catalog
 

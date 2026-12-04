@@ -1,5 +1,7 @@
 # Installer preview gate
 
+The QA matrix covers x86-64 Windows with WebView2 and Windows OpenSSH, Ubuntu 24.04 amd64 with GTK3/WebKitGTK 4.1, and x86-64 Arch with the dependencies declared in the PKGBUILD. Portable builds use the same system runtimes. Compatibility with other CPU architectures or older Debian-family releases requires separate testing. See the candidate record inside the companion ZIP.
+
 The draft PR's desktop CI creates an unsigned per-user Windows NSIS installer
 and an Ubuntu DEB package after the Rust and disposable SSH/SFTP checks. Both
 are uploaded as CI artifacts with SHA256SUMS.txt. The existing unbundled Windows
@@ -53,8 +55,7 @@ Windows installer QA and signing remain outstanding.
 
 All five artifact formats now include nodedesk-dependency-notices.zip and its
 SHA256 manifest. The archive retains locked dependency versions, declared
-licenses, collected upstream notice files, modified vendored sources and noVNC
-package sources. It records both the CI checkout and PR head. Review evidence
+licenses, collected upstream notice files, modified vendored sources, noVNC and resolved MPL Cargo sources. Git workspace license texts are included beside crate-local notices. The archive also contains the target feature graph and candidate-specific manual checklist. It records both the CI checkout and PR head. Review evidence
 is conservative and includes build/test dependencies; it is not a minimal
 linked-binary SBOM. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

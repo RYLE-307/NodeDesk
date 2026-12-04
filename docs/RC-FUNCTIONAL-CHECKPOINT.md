@@ -1,26 +1,20 @@
 # Functional QA checkpoint
 
-## Current gate matrix — 2026-12-02
+## Current gate matrix — 2026-12-04
 
-Status: **NOT READY**. READY FOR MANUAL QA means implementation and automated
-gates are complete; it does not mean native GUI acceptance or production release.
-The dated notes below are historical and must not override this matrix.
-Latest exact heads/runs are recorded in [DEVELOPMENT-CONTINUATION.md](DEVELOPMENT-CONTINUATION.md).
+The engineering handoff requires one HEAD with seven successful CI jobs and five verified archives. Record its SHA, run and artifact digests together. The checklist bundled in the dependency companion identifies the exact candidate. Native Windows/Arch GUI acceptance is pending operator participation.
 
-| Module | Implemented evidence | Remaining mandatory gate |
+| Module | Engineering evidence | Operator acceptance |
 | --- | --- | --- |
-| SSH/SFTP | Console password/PAM/key/agent; graphical Files; file operations/queues/resume; strict host trust; bounded two-hop gateway fixtures; PTY teardown regression tests. | Finish combined source audit and final-head regression; native Windows/Arch GUI checklist remains NOT TESTED. |
-| Direct RDP | IronRDP TLS/SPKI, NLA, input/frames/resize/clipboard, reconnect, cancelled saved-start and credential holder cleanup. | Final credential/session review and exact-head fixtures; native GUI NOT TESTED. |
-| Direct VNC | X509 VeNCrypt/SPKI, frame/input/resize/clipboard/reconnect fixtures; ordered decoding; owned credential clone cleanup added. | New local remote-core patch CI and final lifetime review; native GUI NOT TESTED. |
-| Vault | Windows Credential Manager fixture; private D-Bus/Secret Service integration; binding, lock/unlock/delete and cancelled starts. | Final-head regression and controlled-storage review; desktop keyring prompts/restart acceptance NOT TESTED. |
-| VPN | Supported Windows system and Linux NM profiles; stale-state guards; bounded process groups/jobs; atomic import restrictions added. | Finish real NM import/rollback fixture; disposable traffic/DNS test; failure/cancellation/ownership review. Route/DNS presence is not traffic proof. |
-| Dependencies | Stable RSA/Picky compatibility; cookie/libz-sys/url/Curve25519 patched; blocking RustSec/npm audits passed on 9e5e96a. | Review unsound/unmaintained warnings with source/feature evidence; repeat audit on final head. No ignores. |
-| Packages | NSIS, Windows portable, DEB, Arch package/portable and SHA manifests; Windows/Arch install smoke. | New DEB smoke and dependency-license/source archive must pass; verify final-head artifacts and checksums. |
-| Workspace/tools | Catalog, groups/favorites, tabs/splits, import/export, terminal controls and bounded diagnostics have existing unit/browser coverage. | Consolidated regression/source audit, then native manual checklist. |
+| SSH/SFTP and tunnels | OpenSSH host trust, key/password/PAM, two-hop gateways, PTY cleanup, SFTP operations/resume, failed-login cleanup and ownership of retiring tunnels. | Keyboard/agent prompts, transfers, permissions and clean disconnect. |
+| Direct RDP / VNC | RDP verifies the leaf certificate or platform trust before CredSSP. VNC verifies SPKI before VeNCrypt authentication. Protocol fixtures cover frames, input, clipboard, resize and reconnect. Session publication and UI buffers are bounded. | Native clipboard, layout, pin rejection, resize and reconnect. |
+| Vault | Platform store round trips, identity binding, failed probe locks gate, cancelled saved-start protection, controlled-storage and export checks. | OS prompts, desktop keyring restart and dummy-marker search. |
+| VPN | Ubuntu private NetworkManager and WireGuard peers passed IPv4/IPv6 traffic, peer-observed DNS, broken route/resolver controls, disconnect and owned rollback at [643b1c9](https://github.com/RYLE-307/NodeDesk/actions/runs/47440706740). Process-group/job tests cover cancellation and deadlines. | Windows system-owned IKEv2/L2TP/SSTP and Arch system routing, DNS and installed plugins. |
+| Dependency and session security | [Target-specific advisory and application review](P0-SECURITY-REVIEW.md), release feature graphs, Linux binary linkage check and unchanged RustSec/npm gates. | Check platform-controlled storage, certificate trust and credentials with disposable accounts. |
+| Packages | NSIS, Windows portable, DEB, Arch package and portable. Verify package SHA256, companion checksums, provenance, sources and native install/remove smoke results for the same CI run. | Signed-in desktop launch and install/remove on clean Windows and Arch systems. |
+| Workspace and tools | Bounded catalog decode, field-allowlisted exports, session-aware tabs and splits, bounded terminal IO, process cancellation and diagnostics coverage. | Drag/drop, focus and scaling, local shell and artifact exports. |
 
-Work order: repair new CI failures; finish VPN integration and traffic/DNS;
-complete security/session audit; validate packages/notices; reconcile documentation;
-then hand off one green candidate. Do not start redesign or release work.
+See [development continuation](DEVELOPMENT-CONTINUATION.md) for checkpoint runs. Complete every applicable [manual QA case](MANUAL-QA.md) before claiming native acceptance.
 
 ## First QA candidate scope versus later releases
 

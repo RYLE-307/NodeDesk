@@ -41,7 +41,7 @@ impl Diagnostics {
 struct ActiveDiagnostic {id:String,app:tauri::AppHandle,op:Arc<Diagnostic>}
 impl Drop for ActiveDiagnostic {
     fn drop(&mut self){self.op.finish_child();
-        if let Ok(mut active)=self.app.state::<Diagnostics>().0.lock(){active.active.remove(&self.id);}
+        if let Ok(mut active)=self.app.state::<Diagnostics>().0.lock(){crate::session_registry::remove_entry(&mut active.active, &self.id, |op| Arc::ptr_eq(op, &self.op));}
     }
 }
 fn register(id:String,app:&tauri::AppHandle)->Result<ActiveDiagnostic,String>{

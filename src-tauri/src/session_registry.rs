@@ -15,9 +15,13 @@ pub(crate) fn remove_matching<T>(
     owns: impl FnOnce(&T) -> bool,
 ) {
     if let Ok(mut sessions) = registry.lock() {
-        if sessions.get(id).is_some_and(owns) {
-            sessions.remove(id);
-        }
+        remove_entry(&mut sessions, id, owns);
+    }
+}
+
+pub(crate) fn remove_entry<T>(entries: &mut HashMap<String, T>, id: &str, owns: impl FnOnce(&T) -> bool) {
+    if entries.get(id).is_some_and(owns) {
+        entries.remove(id);
     }
 }
 

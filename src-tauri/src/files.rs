@@ -73,7 +73,7 @@ struct Guard { id: String, op: Arc<Operation>, app: tauri::AppHandle, done: Arc<
 impl Drop for Guard {
     fn drop(&mut self) {
         self.done.store(true,Ordering::SeqCst); self.op.stop();
-        if let Ok(mut ops) = self.app.state::<Operations>().0.lock() { ops.active.remove(&self.id); }
+        if let Ok(mut ops) = self.app.state::<Operations>().0.lock() { crate::session_registry::remove_entry(&mut ops.active, &self.id, |op| Arc::ptr_eq(op, &self.op)); }
     }
 }
 fn operation_id(id: &str) -> Result<()> {

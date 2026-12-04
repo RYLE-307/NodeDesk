@@ -18,7 +18,11 @@ struct Running {child:Arc<Mutex<Child>>,local_port:u16}
 impl Drop for Running {fn drop(&mut self){if let Ok(mut child)=self.child.lock(){let _=child.kill();}}}
 #[derive(Default)]
 pub struct Tunnels(Mutex<HashMap<String,Running>>);
-impl Tunnels {pub fn shutdown(&self){if let Ok(mut tunnels)=self.0.lock(){tunnels.clear();}}}
+impl Tunnels {
+    fn retire(&self, id: &str, owner: &Arc<Mutex<Child>>) {
+        crate::session_registry::remove_matching(&self.0, id, |entry| Arc::ptr_eq(&entry.child, owner));
+    }
+    pub fn shutdown(&self){if let Ok(mut tunnels)=self.0.lock(){tunnels.clear();}}}
 
 fn arguments(spec:&LocalForward)->Result<Vec<String>,String>{
     let kind=spec.kind.unwrap_or(ForwardKind::Local);
@@ -79,11 +83,11 @@ pub fn tunnel_start(id:String,spec:LocalForward,events:Channel<TunnelEvent>,stat
         match status{
             Ok(None)=>continue,
             Ok(Some(exit))=>{
-                app.state::<Tunnels>().0.lock().ok().map(|mut items|items.remove(&id));
+                app.state::<Tunnels>().retire(&id, &child);
                 let _=events.send(TunnelEvent::Exit(exit.code().unwrap_or(1) as u32));break;
             }
             Err(_)=>{
-                app.state::<Tunnels>().0.lock().ok().map(|mut items|items.remove(&id));
+                app.state::<Tunnels>().retire(&id, &child);
                 let _=events.send(TunnelEvent::Error("Cannot inspect SSH tunnel".into()));break;
             }
         }
@@ -101,6 +105,22 @@ pub fn tunnel_stop(id:String,state:State<'_,Tunnels>)->Result<(),String>{
 mod tests{
     use super::*;
     fn sample()->LocalForward{LocalForward{ssh_host:"example.org".into(),ssh_port:22,username:"admin".into(),local_port:15432,kind:None,remote_port:None,target_host:"127.0.0.1".into(),target_port:5432}}
+    #[test]
+    fn old_tunnel_exit_preserves_replacement_process() {
+        let child = || Arc::new(Mutex::new(Command::new(std::env::current_exe().unwrap())
+            .arg("--list").stdout(Stdio::null()).spawn().unwrap()));
+        let old = child();
+        let replacement = child();
+        old.lock().unwrap().wait().unwrap();
+        replacement.lock().unwrap().wait().unwrap();
+        let tunnels = Tunnels::default();
+        tunnels.0.lock().unwrap().insert("fixture".into(), Running {child: replacement.clone(), local_port: 12345});
+        tunnels.retire("fixture", &old);
+        assert!(tunnels.0.lock().unwrap().contains_key("fixture"));
+        tunnels.retire("fixture", &replacement);
+        assert!(tunnels.0.lock().unwrap().is_empty());
+    }
+
     #[test]fn local_forward_is_loopback_only_and_noninteractive(){
         let args=arguments(&sample()).unwrap();
         let option=args.iter().position(|arg|arg=="-L").unwrap();

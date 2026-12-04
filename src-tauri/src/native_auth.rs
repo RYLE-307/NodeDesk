@@ -5,14 +5,14 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use ssh2::{KeyboardInteractivePrompt, Prompt, Session};
 use std::{collections::HashMap, io::{Read, Write}, net::{TcpStream, ToSocketAddrs, Shutdown}, path::PathBuf, process::Command, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver, SyncSender}}, time::{Duration, Instant}};
 use tauri::ipc::Channel;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 pub struct Login {
     host: String, port: u16, user: String,
     alive: AtomicBool,
     socket: Mutex<Option<TcpStream>>,
     session: Mutex<Option<Session>>,
-    input: SyncSender<String>,
+    input: SyncSender<Zeroizing<String>>,
 }
 impl Login {
     pub fn close(&self) {
@@ -22,15 +22,16 @@ impl Login {
     fn ready(&self) -> bool { self.alive.load(Ordering::SeqCst) && self.session.lock().map(|s|s.is_some()).unwrap_or(false) }
 }
 #[derive(Default)]
-pub struct Logins(Mutex<HashMap<String, Arc<Login>>>);
+pub struct Logins(Arc<Mutex<HashMap<String, Arc<Login>>>>);
 impl Logins {
     pub fn shutdown(&self) { if let Ok(mut logins)=self.0.lock() { for (_,login) in logins.drain() {login.close();} } }
     pub fn disconnect(&self,id:&str) { if let Ok(mut logins)=self.0.lock() {if let Some(login)=logins.remove(id) {login.close();}} }
     pub fn contains(&self,id:&str) -> bool {self.0.lock().map(|s|s.contains_key(id)).unwrap_or(false)}
-    pub fn write(&self,id:&str,mut data:String) -> Result<()> {
+    pub fn write(&self,id:&str,data:String) -> Result<()> {
+        let data = Zeroizing::new(data);
         let login=self.0.lock().map_err(|_|"Login lock failed")?.get(id).cloned().ok_or("Login closed")?;
-        if data.len()>65536 || !login.alive.load(Ordering::SeqCst) || login.ready() { data.zeroize(); return Err("Login input rejected (closed or already authenticated)".into()); }
-        login.input.try_send(data).map_err(|e| {let (mpsc::TrySendError::Full(mut data)|mpsc::TrySendError::Disconnected(mut data))=e;data.zeroize();"Login input queue full or closed".into()})
+        if data.len()>65536 || !login.alive.load(Ordering::SeqCst) || login.ready() { return Err("Login input rejected (closed or already authenticated)".into()); }
+        login.input.try_send(data).map_err(|_| "Login input queue full or closed".into())
     }
     pub fn ready(&self,id:&str,host:&str,port:u16,user:&str)->bool {self.get(id,host,port,user).map(|s|s.ready()).unwrap_or(false)}
     pub fn get(&self,id:&str,host:&str,port:u16,user:&str)->Result<Arc<Login>> {
@@ -46,7 +47,8 @@ impl Logins {
         let login=Arc::new(Login {host,port,user,alive:AtomicBool::new(true),socket:Mutex::new(None),session:Mutex::new(None),input:tx});
         let mut logins=self.0.lock().map_err(|_|"Login lock failed")?;
         if logins.len()>=16 || logins.contains_key(&id) {return Err("Login limit or duplicate ID".into());}
-        logins.insert(id,login.clone()); drop(logins);
+        logins.insert(id.clone(),login.clone()); drop(logins);
+        let registry = Arc::clone(&self.0);
         std::thread::spawn(move || {
             let mut prompt=Prompter {login:login.clone(),rx,events:events.clone(),deadline:Instant::now()+Duration::from_secs(120),failed:false};
             let result=authenticate(&login,&mut prompt,&known_files(),"auto");
@@ -59,8 +61,7 @@ impl Logins {
                 }
                 _ => {login.close();let _=events.send(Event::Error("Files login failed, cancelled or host key not trusted. Trust new keys using the OpenSSH console after verifying the fingerprint.".into()));}
             }
-            // Drain queued input without leaving secret strings in the queue.
-            while let Ok(mut data)=prompt.rx.try_recv() {data.zeroize();}
+            crate::session_registry::remove_owned(&registry, &id, &login);
         });
         Ok(())
     }
@@ -103,22 +104,21 @@ fn trusted(host:&str,port:u16,key:&[u8],files:&[PathBuf])->Result<()> {
     }
     if matched {Ok(())} else {Err("Unknown host key; verify and trust using OpenSSH console first".into())}
 }
-struct Prompter {login:Arc<Login>,rx:Receiver<String>,events:Channel<Event>,deadline:Instant,failed:bool}
+struct Prompter {login:Arc<Login>,rx:Receiver<Zeroizing<String>>,events:Channel<Event>,deadline:Instant,failed:bool}
 fn safe_prompt(text:&str)->String {text.chars().filter(|c|!c.is_control()).take(512).collect()}
 impl Prompter {
     fn answer(&mut self,label:&str)->Result<String> {
         emit(&self.events,&format!("\r\n{} ",safe_prompt(label)))?;
-        let mut answer=String::new();
+        let mut answer=Zeroizing::new(String::new());
         while self.login.alive.load(Ordering::SeqCst) && Instant::now()<self.deadline {
-            if let Ok(mut data)=self.rx.recv_timeout(Duration::from_millis(100)) {
+            if let Ok(data)=self.rx.recv_timeout(Duration::from_millis(100)) {
                 let mut complete=false; let mut cancel=false;
                 for c in data.chars() {
                     match c {'\r'|'\n'=>{complete=true;break;},'\u{3}'|'\u{1b}'=>{cancel=true;break;},'\u{8}'|'\u{7f}'=>{answer.pop();},c if !c.is_control()=>answer.push(c),_=>{}}
                     if answer.len()>4096 {cancel=true;break;}
                 }
-                data.zeroize();
                 if cancel {answer.zeroize();return Err("Login cancelled".into());}
-                if complete {emit(&self.events,"\r\n")?;return Ok(answer);}
+                if complete {emit(&self.events,"\r\n")?;return Ok(std::mem::take(&mut *answer));}
             }
         }
         answer.zeroize(); Err("Login cancelled or timed out".into())
@@ -186,7 +186,7 @@ mod tests {
         let value:serde_json::Value=serde_json::from_str(&json).unwrap();
         assert_eq!(value["kind"],"data");serde_json::from_value(value["value"].clone()).unwrap()
     }
-    fn login()->(Arc<Login>,Receiver<String>) {
+    fn login()->(Arc<Login>,Receiver<Zeroizing<String>>) {
         let (input,rx)=mpsc::sync_channel(32);
         (Arc::new(Login {host:"127.0.0.1".into(),port:22229,user:"fixture".into(),alive:AtomicBool::new(true),socket:Mutex::new(None),session:Mutex::new(None),input}),rx)
     }
@@ -194,14 +194,30 @@ mod tests {
         let (login,rx)=login();let output=Arc::new(Mutex::new(Vec::new()));let capture=output.clone();
         let events=Channel::new(move |event| {capture.lock().unwrap().extend(event_bytes(event));Ok(())});
         let mut p=Prompter {login:login.clone(),rx,events,deadline:Instant::now()+Duration::from_secs(1),failed:false};
-        login.input.send("disposable-X\u{7f}Y\r".into()).unwrap();
+        login.input.send(Zeroizing::new("disposable-X\u{7f}Y\r".into())).unwrap();
         let mut answer=p.answer("\x1b[31mPassword:\n").unwrap();assert_eq!(answer,"disposable-Y");answer.zeroize();
         {
             let captured=output.lock().unwrap();let captured=String::from_utf8_lossy(&captured);
             assert!(!captured.contains("disposable"));assert!(!captured.contains('\x1b'));
         }
-        login.input.send("\u{3}".into()).unwrap();assert!(p.answer("Password:").is_err());
+        login.input.send(Zeroizing::new("\u{3}".into())).unwrap();assert!(p.answer("Password:").is_err());
         login.close();assert!(!login.ready());assert!(p.answer("Password:").is_err());
+    }
+    #[test]
+    fn failed_files_login_releases_slot() {
+        let registry = Logins::default();
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let peer = std::thread::spawn(move || drop(listener.accept().unwrap()));
+        let id = "a1b2c3d4-9876-4321-9876-0123456789ab";
+        registry.start(id.into(), "127.0.0.1".into(), port, "fixture".into(),
+            AuthMode::Password, Channel::new(|_| Ok(()))).unwrap();
+        peer.join().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while registry.contains(id) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!registry.contains(id));
     }
     #[test] fn destination_bound_and_disconnect() {
         let registry=Logins::default();let (login,_rx)=login();registry.0.lock().unwrap().insert("test".into(),login.clone());
@@ -227,7 +243,7 @@ mod tests {
             let events=Channel::new(move |event| {
                 {
                     let bytes=event_bytes(event);
-                    if String::from_utf8_lossy(&bytes).to_lowercase().contains("assword:") {let _=send.try_send(format!("{response}\r"));}
+                    if String::from_utf8_lossy(&bytes).to_lowercase().contains("assword:") {let _=send.try_send(Zeroizing::new(format!("{response}\r")));}
                     capture.lock().unwrap().extend(bytes);
                 }Ok(())
             });

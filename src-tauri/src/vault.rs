@@ -91,6 +91,7 @@ impl Vault {
     fn locked(&self)->bool { !self.gate.lock().map(|open|*open).unwrap_or(false) }
     fn unlock(&self)->Result<(),String> {
         let mut open=self.gate.lock().map_err(|_|"Vault lock unavailable")?;
+        *open=false;
         self.store.probe()?; *open=true; Ok(())
     }
     pub fn lock(&self) {if let Ok(mut open)=self.gate.lock(){*open=false;}}
@@ -112,7 +113,7 @@ impl Vault {
             Ok(Some(Zeroizing::new(std::mem::take(&mut record.secret))))
         })
     }
-    fn put(&self,target:&Target,secret:Zeroizing<String>)->Result<(),String> {
+    fn put(&self,target:&Target,mut secret:Zeroizing<String>)->Result<(),String> {
         target.validate()?;
         if secret.is_empty() || secret.len()>LIMIT || secret.chars().any(|c|c=='\0') {
             return Err("Credential must be 1–1024 UTF-8 bytes without NUL".into());
@@ -125,7 +126,7 @@ impl Vault {
                     .map_err(|_|"Stored credential is invalid; remove it explicitly".to_string())?;
                 if old.target!=*target {return Err("Connection changed; remove old credential explicitly".into());}
             }
-            let record=Record {version:1,target:target.clone(),secret:secret.to_string()};
+            let record=Record {version:1,target:target.clone(),secret:std::mem::take(&mut *secret)};
             let encoded=Zeroizing::new(serde_json::to_string(&record)
                 .map_err(|_|"Cannot encode credential".to_string())?);
             if encoded.len()>2400 {return Err("Credential record exceeds OS store limit".into());}
@@ -156,8 +157,9 @@ pub async fn vault_has(state:State<'_,Vault>,target:Target)->Result<bool,String>
 }
 #[tauri::command]
 pub async fn vault_put(state:State<'_,Vault>,target:Target,secret:String)->Result<(),String> {
+    let secret = Zeroizing::new(secret);
     let vault=state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move ||vault.put(&target,Zeroizing::new(secret))).await
+    tauri::async_runtime::spawn_blocking(move ||vault.put(&target,secret)).await
         .map_err(|_|"Vault worker failed".to_string())?
 }
 #[tauri::command]
@@ -171,9 +173,11 @@ pub async fn vault_delete(state:State<'_,Vault>,target:Target)->Result<(),String
 mod tests {
     use super::*;
     use std::collections::HashMap;
-    #[derive(Default)] struct MemoryStore(Mutex<HashMap<String,String>>);
+    #[derive(Default)] struct MemoryStore(Mutex<HashMap<String,String>>, std::sync::atomic::AtomicBool);
     impl Store for MemoryStore {
-        fn probe(&self)->Result<(),String>{Ok(())}
+        fn probe(&self)->Result<(),String>{
+            if self.1.load(std::sync::atomic::Ordering::Relaxed) {Err("fixture store unavailable".into())} else {Ok(())}
+        }
         fn read(&self,key:&str)->Result<Option<String>,String>{Ok(self.0.lock().unwrap().get(key).cloned())}
         fn write(&self,key:&str,value:&str)->Result<(),String>{self.0.lock().unwrap().insert(key.into(),value.into());Ok(())}
         fn remove(&self,key:&str)->Result<(),String>{self.0.lock().unwrap().remove(key);Ok(())}
@@ -207,6 +211,17 @@ mod tests {
         vault.lock();
         assert!(read().is_err());
         assert!(vault.read_connection(vnc.id,"VNC",vnc.host,vnc.port,vnc.username).is_err());
+    }
+    #[test]
+    fn failed_unlock_probe_closes_an_open_gate() {
+        let (mut vault, target) = fixture();
+        let store = Arc::new(MemoryStore::default());
+        vault.store = store.clone();
+        vault.unlock().unwrap();
+        store.1.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(vault.unlock().is_err());
+        assert!(vault.locked());
+        assert!(vault.read(&target).is_err());
     }
     #[test] fn locked_by_default_and_no_secret_in_errors() {
         let (vault,target)=fixture();

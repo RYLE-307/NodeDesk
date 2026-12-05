@@ -1,5 +1,26 @@
 # План разработки
 
+## Current engineering gates — 2026-12-04
+
+The [RC functional checkpoint](RC-FUNCTIONAL-CHECKPOINT.md) contains the current P0 matrix, verified VPN traffic scope and native acceptance boundaries. [Development continuation](DEVELOPMENT-CONTINUATION.md) records candidate runs. Dated worklists below retain the project history.
+
+## First QA candidate scope versus later releases
+
+Required now: supported SSH/SFTP, direct RDP/VNC, OS Vault, supported system VPN
+lifecycle/import, workspace/catalog/tools, safe cancellation and the five package
+formats. Supported protocol/platform limits must be explicit, not disguised as PASS.
+
+Existing optional features remain available and must not regress. Full SCP,
+rsync, FTP/FTPS, Telnet, Serial, Mosh, X11/XDMCP, infrastructure integrations,
+persistent unattended transfer scheduling and complete MobaXterm format parity
+remain P1/P2 unless a later explicit requirement promotes them. Their roadmap
+entries are retained. Rlogin/Rsh still require a security/product decision.
+Signing, updater rollout, design and release are subsequent agreed stages.
+
+
+> Current cross-version P0/P1 assessment: [FUNCTIONAL-GAP-AUDIT.md](FUNCTIONAL-GAP-AUDIT.md).
+> v0.9 is an integrated QA candidate, not completion of the full parity scope.
+
 > The automated v0.7 engineering gate is tracked in [V0.7-RELEASE.md](V0.7-RELEASE.md).
 > It focuses on safe, recoverable multi-queue SFTP and validation of the
 > existing desktop/workspace slice. The long-tail parity matrix is not a

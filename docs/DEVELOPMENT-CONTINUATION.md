@@ -1,10 +1,14 @@
 # NodeDesk development continuation
 
-Updated: 2026-12-04. Work only on `feat/post-v0.9-roadmap`; draft PR #13.
+Updated: 2026-12-05. Work only on `feat/post-v0.9-roadmap`; draft PR #13.
 The branch was fetched into the isolated `NodeDesk-rc` worktree because the
 existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
+
+### 2026-12-05 — candidate source archive
+
+[Run 47441663263](https://github.com/RYLE-307/NodeDesk/actions/runs/47441663263) at `5c4a9f724dcdbdd628bc42acef96fc8d7ea1aa2b` passed both frontend builds, browser and dependency audit. All three packaging workers passed the offline Unicode test and then encountered a source timestamp before the ZIP epoch while archiving actual dependencies. The source collector now clamps out-of-range ZIP timestamps. The fixture checks a pre-1980 file's archived timestamp and Unicode content. Verify the next full run and all five payloads and notice companions before engineering handoff. Native Windows and Arch acceptance remains pending.
 
 ### 2026-12-04 — session and dependency review
 

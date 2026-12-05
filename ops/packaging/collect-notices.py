@@ -133,7 +133,7 @@ if run and os.environ.get("GITHUB_REPOSITORY"):
 (out / "dependency-inventory.json").write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
 (out / "advisory-api-references.json").write_text(json.dumps(references, indent=2) + "\n", encoding="utf-8")
 # Retain exact modified third-party sources and the shipped noVNC package.
-with zipfile.ZipFile(out / "covered-sources.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+with zipfile.ZipFile(out / "covered-sources.zip", "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
     for folder in (root / "src-tauri/vendor", root / "node_modules/@novnc/novnc"):
         source_packages.append((folder, folder.relative_to(root)))
     for folder, prefix in source_packages:

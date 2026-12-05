@@ -6,6 +6,10 @@ existing `NodeDesk` checkout has unrelated uncommitted work. Do not alter it.
 
 ## Current checkpoint
 
+### 2026-12-05 — registry warning follow-up
+
+The [audit job at d4178e2](https://github.com/RYLE-307/NodeDesk/actions/runs/47475865900/job/145535036875) reported 16 warnings. One was the registry yank for pin-project-lite 0.2.17, addressed by upgrading only that crate to 0.2.19. The other 15 are covered in the [P0 review](P0-SECURITY-REVIEW.md). Both frontend jobs passed 88 tests and the browser job passed 114 with two optional live infrastructure cases skipped. The source archive regression passed locally. Collect fresh RustSec, native protocol, package smoke and checksum evidence on the updated lockfile; use the exact-head checklist included in each artifact for Windows and Arch manual acceptance.
+
 ### 2026-12-05 — candidate source archive
 
 [Run 47441663263](https://github.com/RYLE-307/NodeDesk/actions/runs/47441663263) at `5c4a9f724dcdbdd628bc42acef96fc8d7ea1aa2b` passed both frontend builds, browser and dependency audit. All three packaging workers passed the offline Unicode test and then encountered a source timestamp before the ZIP epoch while archiving actual dependencies. The source collector now clamps out-of-range ZIP timestamps. The fixture checks a pre-1980 file's archived timestamp and Unicode content. Verify the next full run and all five payloads and notice companions before engineering handoff. Native Windows and Arch acceptance remains pending.

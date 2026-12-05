@@ -13,6 +13,8 @@ The complete RustSec and npm audits remain enabled. The companion contains the t
 | atomic-polyfill, pin-utils, chrono and rustls-pemfile | The locked x86-64 release graphs have no normal/build edges to these packages. The wider metadata includes optional chrono via serde_with and the PEM parser via the IronRDP server fixture. The named heapless feature does not select the atomic-polyfill package on these two targets. Maintenance warnings remain visible to the lockfile audit. |
 | proc-macro-error | The Linux build uses it through glib-macros and gtk3-macros. It runs on the builder while expanding application/dependency source. The Windows production graph has no incoming edge. GTK3 ecosystem maintenance remains a dependency risk for future updates. |
 
+The December 5 audit also reported a registry yank for pin-project-lite 0.2.17. The production dependency graphs include this macro through Tokio and futures-util on both targets. Upstream 0.2.19 fixes parsing and drop checks, including an invalid combination of project_replace and PinnedDrop. Cargo.lock now selects 0.2.19 with the registry checksum. Verify both native targets against that lockfile. [Upstream 0.2.19 release notes](https://github.com/taiki-e/pin-project-lite/releases/tag/v0.2.19)
+
 ## Session and data boundaries
 
 | Area inspected | Code, evidence and limits |
